@@ -13,6 +13,7 @@
 <title>Depósito do Mago | Gestão</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="impressora.js"></script>
 <style>
 :root {
   --bg: #f4f7fb;
@@ -475,6 +476,9 @@ select.form-control option { background: var(--surface); }
   </div>
   <div style="display:flex;align-items:center;gap:8px">
     <span class="role-badge" id="header-role-badge"></span>
+    <button class="logout-btn" onclick="Impressora.abrirConfig()" title="Impressora">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="display:block"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    </button>
     <button class="logout-btn" onclick="atualizarPaginaAtual()" title="Atualizar">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="display:block"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
     </button>
@@ -591,6 +595,13 @@ select.form-control option { background: var(--surface); }
     <div class="card-title" style="margin-bottom:10px">Comodatos em Aberto</div>
     <div class="card-sub" style="margin-bottom:10px">Garrafões emprestados ainda não devolvidos — independente do período selecionado</div>
     <div id="dash-comodatos-lista"></div>
+  </div>
+
+  <div class="card" id="dash-card-backup">
+    <div class="card-title" style="margin-bottom:4px">Backup dos dados</div>
+    <div class="card-sub" style="margin-bottom:10px">Baixa um arquivo com todos os dados do sistema (clientes, pedidos, pagamentos, estoque e caixa). Guarde em local seguro: ele contém dados pessoais dos clientes.</div>
+    <div id="backup-status" class="card-sub" style="margin-bottom:10px"></div>
+    <button class="btn btn-outline btn-sm" id="btn-exportar-backup" onclick="exportarBackup()">Exportar backup</button>
   </div>
 </div>
 
@@ -1243,6 +1254,7 @@ select.form-control option { background: var(--surface); }
   <div class="modal">
     <div class="modal-title" id="rc-titulo">Relatório do Caixa</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px" id="rc-badges"></div>
+    <button class="btn btn-outline btn-sm btn-block" style="margin-bottom:14px" onclick="Impressora.imprimirFechamentoCaixa(relatorioCaixaSessao.id)">Imprimir Cupom</button>
 
     <div class="stats" style="grid-template-columns:repeat(2,1fr)">
       <div class="stat-card"><div class="stat-val" id="rc-troco-inicial">—</div><div class="stat-lbl">Troco Inicial</div></div>
@@ -1599,6 +1611,7 @@ select.form-control option { background: var(--surface); }
       <div id="pd-pagamento-conteudo"></div>
     </div>
 
+    <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px" id="pd-btn-imprimir" onclick="Impressora.imprimirPedido(currentPedidoDetalheId)">Imprimir Cupom</button>
     <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px" id="pd-btn-editar" onclick="abrirEditarPedido(currentPedidoDetalheId)">Editar Pedido</button>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button class="btn btn-success btn-sm" style="flex:1" id="pd-btn-entregar" onclick="marcarPedidoEntregue()">Marcar Entregue</button>
@@ -1648,7 +1661,7 @@ let currentUserId = null;
 // dias nunca recarrega sozinho e seguia rodando código antigo (foi assim que
 // o caixa continuou gravando sem autor depois da correção). A checagem abaixo
 // compara esta constante com a do index.html publicado e recarrega o app.
-const APP_VERSION = '2026-10-14.1';
+const APP_VERSION = '2026-12-01.2';
 
 async function checarVersaoNova() {
   if (!navigator.onLine) return;
@@ -1929,6 +1942,93 @@ async function fetchAllRows(buildQuery) {
     from += PAGE;
   }
   return { data: all, error: null };
+}
+
+// ============================================================
+// BACKUP MANUAL (exporta todas as tabelas em um arquivo JSON)
+// ============================================================
+// Não substitui um backup do próprio Supabase: é uma cópia dos dados que o
+// administrador baixa e guarda fora do sistema. Só lê (SELECT), nunca grava.
+// Cada item é [tabela, coluna usada na ordenação]. A ordenação é necessária
+// porque a leitura é feita em páginas de 1000 linhas; sem ela a mesma linha
+// poderia vir duas vezes ou faltar.
+const BACKUP_TABELAS = [
+  ['usuarios', 'id'], ['configuracoes', 'chave'], ['marcas', 'id'],
+  ['lotes_garrafao', 'id'], ['estoque_vazios', 'id'], ['estoque_gas', 'id'],
+  ['clientes', 'id'], ['descontos_cliente', 'id'], ['pedidos', 'id'],
+  ['itens_pedido', 'id'], ['vazios_devolvidos_pedido', 'id'],
+  ['pagamentos_pedido', 'id'], ['recebimentos_entrega', 'id'],
+  ['movimentos_estoque', 'id'], ['movimentos_comodato', 'id'],
+  ['movimentos_gas', 'id'], ['avarias', 'id'], ['caixa_sessoes', 'id'],
+  ['caixa_movimentos', 'id'], ['atividades_app', 'id'], ['erros_app', 'id'],
+];
+const BACKUP_CHAVE_LOCAL = 'ultimoBackupExportado';
+const BACKUP_ALERTA_DIAS = 7;
+
+function atualizarStatusBackup() {
+  const el = document.getElementById('backup-status');
+  if (!el) return;
+  const iso = localStorage.getItem(BACKUP_CHAVE_LOCAL);
+  if (!iso) {
+    el.style.color = 'var(--red)';
+    el.textContent = 'Nenhum backup foi exportado neste aparelho ainda.';
+    return;
+  }
+  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  el.style.color = dias >= BACKUP_ALERTA_DIAS ? 'var(--red)' : '';
+  el.textContent = `Último backup exportado neste aparelho: ${fmtDataHora(iso)}` +
+    (dias >= BACKUP_ALERTA_DIAS ? ` (há ${dias} dias, está na hora de exportar de novo)` : '.');
+}
+
+async function exportarBackup() {
+  if (!isAdminLevel()) { toast('Só o administrador pode exportar o backup.', true); return; }
+  if (_emAndamento.has('exportarBackup')) return;
+  _emAndamento.add('exportarBackup');
+  const btn = document.getElementById('btn-exportar-backup');
+  const textoOriginal = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Exportando...'; }
+  try {
+    const dados = {};
+    const avisos = [];
+    for (const [tabela, ordem] of BACKUP_TABELAS) {
+      const { data, error } = await fetchAllRows(() => sb.from(tabela).select('*').order(ordem));
+      if (error) { avisos.push(`${tabela}: ${error.message}`); continue; }
+      dados[tabela] = data;
+    }
+    const contagens = Object.fromEntries(Object.entries(dados).map(([t, linhas]) => [t, linhas.length]));
+    const agora = new Date();
+    const conteudo = JSON.stringify({
+      meta: { gerado_em: agora.toISOString(), app_versao: APP_VERSION, contagens, tabelas_com_aviso: avisos },
+      dados,
+    }, null, 2);
+
+    const p2 = n => String(n).padStart(2, '0');
+    const nomeArquivo = `backup-deposito-${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}_${p2(agora.getHours())}-${p2(agora.getMinutes())}.json`;
+    const url = URL.createObjectURL(new Blob([conteudo], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = nomeArquivo;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+    // Só marca como "feito" se nenhuma tabela principal falhou; erros_app e
+    // atividades_app só o desenvolvedor lê, então para o administrador elas
+    // podem vir vazias ou com aviso sem comprometer o backup.
+    const tabelasEssenciais = BACKUP_TABELAS.map(t => t[0]).filter(t => !['erros_app', 'atividades_app', 'movimentos_gas'].includes(t));
+    const faltou = tabelasEssenciais.filter(t => !(t in dados));
+    if (faltou.length) {
+      toast(`Backup INCOMPLETO: não foi possível ler ${faltou.join(', ')}. Tente de novo.`, true, 8000);
+    } else {
+      localStorage.setItem(BACKUP_CHAVE_LOCAL, agora.toISOString());
+      toast(`Backup exportado: ${nomeArquivo}`);
+    }
+    atualizarStatusBackup();
+    logAtividade('backup_exportado', `${nomeArquivo} · ${Object.values(contagens).reduce((s, n) => s + n, 0)} linhas${faltou.length ? ` · INCOMPLETO (${faltou.join(', ')})` : ''}`);
+  } catch (e) {
+    toastErro('exportar backup', e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = textoOriginal; }
+    _emAndamento.delete('exportarBackup');
+  }
 }
 
 // Trilha de auditoria pro perfil "desenvolvedor" acompanhar ações de
@@ -4267,6 +4367,7 @@ async function salvarPedido() {
   toast(editId ? 'Pedido atualizado!' : (forma_pagamento === 'multiplo'
     ? 'Pedido criado! Cada forma de pagamento fica pendente até o caixa confirmar individualmente.'
     : 'Pedido criado! Pagamento e entrega ficam pendentes até a confirmação.'));
+  if (!editId) window.Impressora?.aposCriarPedido?.(pedido.id); // só imprime se a opção automática estiver ligada neste aparelho
   await loadPedidos();
   } finally {
     _emAndamento.delete('salvarPedido');
@@ -4910,7 +5011,7 @@ function loadLogsAtuais() {
 }
 
 const ATIVIDADE_LABEL = {
-  login: 'Login', pedido_criado: 'Pedido Criado', pedido_editado: 'Pedido Editado', pedido_cancelado: 'Pedido Cancelado',
+  login: 'Login', pedido_criado: 'Pedido Criado', pedido_editado: 'Pedido Editado', pedido_cancelado: 'Pedido Cancelado', backup_exportado: 'Backup Exportado',
   entrega_confirmada: 'Entrega Confirmada', entrega_estornada: 'Entrega Estornada',
   pagamento_confirmado: 'Pagamento Confirmado', pagamento_estornado: 'Pagamento Estornado',
   cliente_criado: 'Cliente Criado', cliente_alterado: 'Cliente Alterado', cliente_excluido: 'Cliente Excluído', cliente_transferido: 'Pedidos Transferidos',
@@ -6002,6 +6103,7 @@ async function salvarFechamentoCaixa() {
   const totais = await calcularTotaisSessaoAtual();
   const diferenca = roundMoeda(valor_contado - totais.esperado);
   const estoque_fechamento = await snapshotEstoqueCompleto();
+  const sessaoFechadaId = caixaSessaoAtual.id;
 
   const { error } = await sb.from('caixa_sessoes').update({
     status: 'fechado',
@@ -6019,6 +6121,7 @@ async function salvarFechamentoCaixa() {
 
   closeModal('modal-fechar-caixa');
   toast('Caixa fechado!');
+  window.Impressora?.aposFecharCaixa?.(sessaoFechadaId); // só imprime se a opção automática estiver ligada neste aparelho
   caixaSessaoAtual = null;
   aplicarVisibilidadeNavCaixa();
   await loadCaixa();
@@ -6057,14 +6160,13 @@ async function loadHistoricoCaixa() {
 // ============================================================
 let relatorioCaixaSessao = null;
 
-async function abrirRelatorioCaixa(sessaoId) {
+// Dados de uma sessão de caixa (aberta ou fechada), usados pelo relatório na
+// tela e pelo cupom impresso. Um lugar só, pra os números serem sempre iguais.
+async function buscarDadosSessaoCaixa(sessaoId) {
   const { data: sessao, error } = await sb.from('caixa_sessoes')
     .select('*, aberto_por_usuario:usuarios!caixa_sessoes_aberto_por_fkey(nome), fechado_por_usuario:usuarios!caixa_sessoes_fechado_por_fkey(nome)')
     .eq('id', sessaoId).single();
-  if (error || !sessao) { toastErro('carregar sessão de caixa', error || { message: 'sessão não encontrada' }); return; }
-  relatorioCaixaSessao = sessao;
-
-  document.getElementById('rc-titulo').textContent = `Caixa de ${fmtDataHora(sessao.aberto_em)}`;
+  if (error || !sessao) return { error: error || { message: 'sessão não encontrada' } };
 
   const { data: pagamentos } = await sb.from('pagamentos_pedido').select('valor, pedidos(status), usuarios(role)').eq('caixa_sessao_id', sessaoId).eq('forma', 'dinheiro');
   const dinheiroRecebido = roundMoeda((pagamentos || []).filter(p => p.pedidos?.status !== 'cancelado' && p.usuarios?.role === 'caixa').reduce((s, p) => s + parseFloat(p.valor), 0));
@@ -6075,6 +6177,16 @@ async function abrirRelatorioCaixa(sessaoId) {
   const esperado = sessao.status === 'fechado' && sessao.valor_esperado != null
     ? parseFloat(sessao.valor_esperado)
     : roundMoeda(parseFloat(sessao.troco_inicial) + dinheiroRecebido + suprimentos - sangrias);
+  return { sessao, dinheiroRecebido, movimentos, suprimentos, sangrias, esperado };
+}
+
+async function abrirRelatorioCaixa(sessaoId) {
+  const dadosSessao = await buscarDadosSessaoCaixa(sessaoId);
+  if (dadosSessao.error) { toastErro('carregar sessão de caixa', dadosSessao.error); return; }
+  const { sessao, dinheiroRecebido, suprimentos, sangrias, esperado } = dadosSessao;
+  relatorioCaixaSessao = sessao;
+
+  document.getElementById('rc-titulo').textContent = `Caixa de ${fmtDataHora(sessao.aberto_em)}`;
 
   document.getElementById('rc-badges').innerHTML = sessao.status === 'aberto'
     ? '<span class="badge badge-yellow">Aberto</span>'
@@ -6552,6 +6664,7 @@ let _chartFaturamento = null;
 let _chartFormas = null;
 
 async function loadDashboard() {
+  atualizarStatusBackup();
   const { inicio, fim } = calcularIntervaloDashboard();
   const inicioISO = inicio.toISOString();
   const fimISO = fim.toISOString();

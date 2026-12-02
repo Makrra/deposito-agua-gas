@@ -1,5 +1,5 @@
-const CACHE = 'deposito-agua-v2';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'deposito-agua-v3';
+const ASSETS = ['./', './index.html', './impressora.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
@@ -20,6 +20,13 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   // Supabase requests sempre vão para a rede (dados precisam ser atuais)
   if (e.request.url.includes('supabase.co')) return;
+
+  // Só GET entra no cache (cache.put recusa POST). O POST de impressão para o
+  // agente local (localhost/127.0.0.1, outra origem) também precisa passar
+  // direto, senão o service worker o derruba com erro de rede.
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if ((url.hostname === 'localhost' || url.hostname === '127.0.0.1') && url.origin !== self.location.origin) return;
 
   // 'reload' ignora o cache HTTP do navegador (o GitHub Pages manda
   // Cache-Control: max-age=600, então sem isso a "busca na rede" podia

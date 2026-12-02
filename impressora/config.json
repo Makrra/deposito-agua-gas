@@ -1,0 +1,12 @@
+{
+  "impressora": "MDK-081",
+  "porta": 9101,
+  "colunas": 48,
+  "codepage": "cp850",
+  "max_bytes": 65536,
+  "origens_permitidas": [
+    "https://makrra.github.io",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000"
+  ]
+}
