@@ -609,7 +609,7 @@ select.form-control option { background: var(--surface); }
 <div class="page" id="page-pedidos">
   <div class="search-box">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    <input type="text" id="busca-pedido" placeholder="Buscar por cliente ou nº do pedido..." oninput="renderPedidosList()">
+    <input type="text" id="busca-pedido" placeholder="Buscar por cliente ou nº do pedido..." oninput="renderPedidosList(); buscarNoHistoricoPedidos()">
   </div>
   <div class="tabs-seg">
     <button class="tab-btn-seg active" id="tab-pedidos-hoje" onclick="filterPedidos('hoje')">Hoje</button>
@@ -1661,7 +1661,7 @@ let currentUserId = null;
 // dias nunca recarrega sozinho e seguia rodando código antigo (foi assim que
 // o caixa continuou gravando sem autor depois da correção). A checagem abaixo
 // compara esta constante com a do index.html publicado e recarrega o app.
-const APP_VERSION = '2026-12-01.2';
+const APP_VERSION = '2026-12-01.3';
 
 async function checarVersaoNova() {
   if (!navigator.onLine) return;
@@ -1725,7 +1725,24 @@ let pagamentosPorPedido = {};
 let dashboardPeriodo = 'hoje';
 let pendentesPorCliente = {};
 
+// Pendências por cliente: calculadas no banco (view pendentes_por_cliente, 1 linha
+// por cliente que deve). Se a view não existir, cai na conta antiga, que baixa
+// todos os pedidos e pagamentos.
 async function calcularPendentesPorCliente() {
+  const { data, error } = await fetchAllRows(() => sb.from('pendentes_por_cliente').select('cliente_id, pendente').order('cliente_id'));
+  if (error) return calcularPendentesPorClienteLento();
+  const mapa = {};
+  (data || []).forEach(r => { mapa[r.cliente_id] = roundMoeda(parseFloat(r.pendente)); });
+  return mapa;
+}
+
+// Depois de um pagamento só as pendências mudam (não o cadastro do cliente).
+async function atualizarPendentesClientes() {
+  pendentesPorCliente = await calcularPendentesPorCliente();
+  if (document.getElementById('page-clientes')?.classList.contains('active')) renderClientesList(allClientes);
+}
+
+async function calcularPendentesPorClienteLento() {
   const { data: pedidos } = await fetchAllRows(() => sb.from('pedidos').select('id, cliente_id, total').neq('status', 'cancelado').order('id'));
   const { data: pagamentos, error: errPagamentos } = await fetchAllRows(() => sb.from('pagamentos_totais_pedido').select('pedido_id, total_pago').order('pedido_id'));
   if (errPagamentos) toastErro('carregar pagamentos pendentes', errPagamentos);
@@ -2055,6 +2072,28 @@ async function logAtividade(acao, detalhe) {
   }
 }
 
+// Cronômetro: mede quanto cada carga e cada ação demora. Fica no console
+// ([desempenho]), em window.__desempenho (últimas 100) e, quando passa de 3 s,
+// vai para o log de atividades ("Operação lenta") para a gente enxergar o que o
+// balcão está sentindo.
+const LIMITE_LENTO_MS = 3000;
+function registrarDesempenho(nome, ms) {
+  window.__desempenho = window.__desempenho || [];
+  window.__desempenho.push({ nome, ms, em: new Date().toISOString() });
+  if (window.__desempenho.length > 100) window.__desempenho.shift();
+  if (ms >= LIMITE_LENTO_MS && currentUserId) logAtividade('lento', `${nome} · ${(ms / 1000).toFixed(1)} s · v${APP_VERSION}`);
+}
+async function medir(nome, fn) {
+  const t0 = performance.now();
+  try {
+    return await fn();
+  } finally {
+    const ms = Math.round(performance.now() - t0);
+    console.info(`[desempenho] ${nome}: ${ms} ms`);
+    registrarDesempenho(nome, ms);
+  }
+}
+
 // ============================================================
 // HELPERS
 // ============================================================
@@ -2162,21 +2201,22 @@ function estoqueAguaSetSub(sub) {
 async function loadEstoque() {
   document.getElementById('btn-nova-marca').style.display = isAdminLevel() ? 'block' : 'none';
 
-  const { data: marcas } = await sb.from('marcas').select('*').order('nome');
-  allMarcas = marcas || [];
-  renderMarcasList();
-
-  const { data: lotes } = await sb.from('lotes_garrafao').select('*, marcas(nome, tipo, tamanho_litros)').order('ano_validade');
-  allLotes = lotes || [];
-  renderLotesList();
-
-  const { data: vazios } = await sb.from('estoque_vazios').select('*').order('ano_validade');
-  allEstoqueVazios = vazios || [];
-  renderVaziosList();
-
-  const { data: gas } = await sb.from('estoque_gas').select('*, marcas(nome)').order('criado_em');
-  allEstoqueGas = gas || [];
-  renderGasList();
+  await medir('carregar estoque', async () => {
+    const [rMarcas, rLotes, rVazios, rGas] = await Promise.all([
+      sb.from('marcas').select('*').order('nome'),
+      sb.from('lotes_garrafao').select('*, marcas(nome, tipo, tamanho_litros)').order('ano_validade'),
+      sb.from('estoque_vazios').select('*').order('ano_validade'),
+      sb.from('estoque_gas').select('*, marcas(nome)').order('criado_em'),
+    ]);
+    allMarcas = rMarcas.data || [];
+    allLotes = rLotes.data || [];
+    allEstoqueVazios = rVazios.data || [];
+    allEstoqueGas = rGas.data || [];
+    renderMarcasList();
+    renderLotesList();
+    renderVaziosList();
+    renderGasList();
+  });
 }
 
 function renderMarcasList() {
@@ -3115,10 +3155,15 @@ async function salvarEntradaVazios() {
 // CLIENTES
 // ============================================================
 async function loadClientes() {
-  const { data } = await sb.from('clientes').select('*').order('nome');
-  allClientes = data || [];
-  pendentesPorCliente = await calcularPendentesPorCliente();
-  renderClientesList(allClientes);
+  return medir('carregar clientes', async () => {
+    const [{ data }, pendentes] = await Promise.all([
+      sb.from('clientes').select('*').order('nome'),
+      calcularPendentesPorCliente(),
+    ]);
+    allClientes = data || [];
+    pendentesPorCliente = pendentes;
+    renderClientesList(allClientes);
+  });
 }
 
 function filterClientes() {
@@ -4068,7 +4113,8 @@ async function loadEntregadoresList() {
   allEntregadores = data || [];
 }
 
-async function abrirNovoPedido() {
+async function abrirNovoPedido() { return medir('abrir novo pedido', () => _abrirNovoPedido()); }
+async function _abrirNovoPedido() {
   // Pedido novo só com caixa aberto, pra qualquer perfil (admin incluso) —
   // senão o dinheiro recebido depois fica sem sessão de caixa pra contabilizar.
   await carregarCaixaSessaoAtual();
@@ -4200,7 +4246,8 @@ async function abrirEditarPedido(id) {
   openModal('modal-novo-pedido');
 }
 
-async function salvarPedido() {
+async function salvarPedido() { return medir('salvar pedido', () => _salvarPedido()); }
+async function _salvarPedido() {
   if (_emAndamento.has('salvarPedido')) return;
   _emAndamento.add('salvarPedido');
   const _btn = document.getElementById('np-btn-salvar');
@@ -4368,7 +4415,7 @@ async function salvarPedido() {
     ? 'Pedido criado! Cada forma de pagamento fica pendente até o caixa confirmar individualmente.'
     : 'Pedido criado! Pagamento e entrega ficam pendentes até a confirmação.'));
   if (!editId) window.Impressora?.aposCriarPedido?.(pedido.id); // só imprime se a opção automática estiver ligada neste aparelho
-  await loadPedidos();
+  await atualizarPedido(pedido.id);
   } finally {
     _emAndamento.delete('salvarPedido');
     if (_btn) { _btn.disabled = false; if (_btnOrig) _btn.textContent = _btnOrig; }
@@ -4378,7 +4425,145 @@ async function salvarPedido() {
 // ============================================================
 // PEDIDOS: LISTA
 // ============================================================
+// ============================================================
+// PEDIDOS: CARGA POR JANELA (desempenho)
+// ============================================================
+// Antes, cada tela e cada ação baixava TODOS os pedidos e pagamentos (~5 MB, em
+// dezenas de chamadas de ~0,4 s, uma depois da outra). Agora:
+//  - ao abrir: só os pedidos de hoje (1 chamada);
+//  - "Todos": últimos 30 dias + os que ainda têm pagamento ou entrega pendente
+//    (de qualquer data); "Carregar mais" estende de 30 em 30 dias;
+//  - depois de uma ação: só o pedido afetado é buscado de novo;
+//  - busca por cliente ou número: feita no servidor, em todo o histórico.
+// Tudo vem da função listar_pedidos (supabase/migrations/20261201_02). Se ela não
+// existir no banco, cai no carregamento completo antigo (loadPedidosLegado).
+const DIAS_JANELA_PEDIDOS = 30;
+let pedidosJanelaDesde = null;          // Date: início do histórico já carregado (null = só hoje)
+let pedidosPendentesCarregados = false; // já trouxe os pedidos pendentes de qualquer data
+let pedidosCarregandoHistorico = false;
+let pedidosRpcIndisponivel = false;     // listar_pedidos não existe no banco: usa o caminho antigo
+let _timerBuscaPedidos = null;
+
+function inicioDoDia(d) { const x = new Date(d || Date.now()); x.setHours(0, 0, 0, 0); return x; }
+
+function _rpcAusente(error) {
+  return !!error && (error.code === 'PGRST202' || /Could not find the function/i.test(error.message || ''));
+}
+
+async function rpcListarPedidos(params) {
+  const { data, error } = await sb.rpc('listar_pedidos', params);
+  if (error) {
+    if (_rpcAusente(error)) pedidosRpcIndisponivel = true;
+    return { error };
+  }
+  return { data: Array.isArray(data) ? data : [] };
+}
+
+function mesclarPedidos(lista, substituirTudo = false) {
+  const mapa = new Map(substituirTudo ? [] : allPedidos.map(p => [p.id, p]));
+  if (substituirTudo) pagamentosPorPedido = {};
+  for (const p of lista) {
+    pagamentosPorPedido[p.id] = roundMoeda(parseFloat(p.total_pago || 0));
+    mapa.set(p.id, p);
+  }
+  allPedidos = [...mapa.values()].sort((a, b) => new Date(b.data) - new Date(a.data));
+}
+
 async function loadPedidos() {
+  return medir('carregar pedidos', async () => {
+    if (pedidosRpcIndisponivel) return loadPedidosLegado();
+    const desde = (pedidosJanelaDesde || inicioDoDia()).toISOString();
+    const [r] = await Promise.all([
+      rpcListarPedidos({ p_desde: desde, p_incluir_pendentes: pedidosPendentesCarregados }),
+      loadEntregadoresList(),
+    ]);
+    if (r.error) {
+      if (pedidosRpcIndisponivel) return loadPedidosLegado();
+      toastErro('carregar pedidos', r.error);
+      return;
+    }
+    mesclarPedidos(r.data, true);
+    if (pedidosFiltroPeriodo) await carregarPedidosPeriodo(pedidosFiltroPeriodo.inicio, pedidosFiltroPeriodo.fim);
+    renderPedidosList();
+    buscarNoHistoricoPedidos(true);
+  });
+}
+
+// Um pedido só (depois de pagar, entregar, cancelar, salvar...).
+async function atualizarPedido(id) {
+  if (pedidosRpcIndisponivel) return loadPedidosLegado();
+  const r = await rpcListarPedidos({ p_ids: [id] });
+  if (r.error) return loadPedidos();
+  mesclarPedidos(r.data);
+  renderPedidosList();
+}
+
+// Pedidos de um período (relatório do caixa) além da janela já carregada.
+async function carregarPedidosPeriodo(inicioISO, fimISO) {
+  if (pedidosRpcIndisponivel) return;
+  const ate = new Date(new Date(fimISO).getTime() + 1000).toISOString();
+  const r = await rpcListarPedidos({ p_desde: inicioISO, p_ate: ate });
+  if (r.error) { if (!pedidosRpcIndisponivel) toastErro('carregar pedidos do período', r.error); return; }
+  mesclarPedidos(r.data);
+}
+
+// Só os pendentes (pagamento ou entrega), de qualquer data.
+async function garantirPendentesPedidos() {
+  if (pedidosPendentesCarregados || pedidosRpcIndisponivel) return;
+  const r = await rpcListarPedidos({ p_incluir_pendentes: true });
+  if (r.error) { if (!pedidosRpcIndisponivel) toastErro('carregar pedidos pendentes', r.error); return; }
+  mesclarPedidos(r.data);
+  pedidosPendentesCarregados = true;
+}
+
+// "Todos" e "Carregar mais": estende o histórico para trás, de N em N dias.
+async function carregarHistoricoPedidos(dias) {
+  if (pedidosRpcIndisponivel || pedidosCarregandoHistorico) return;
+  pedidosCarregandoHistorico = true;
+  renderPedidosList();
+  try {
+    const base = pedidosJanelaDesde || inicioDoDia();
+    const novoDesde = new Date(base);
+    novoDesde.setDate(novoDesde.getDate() - dias);
+    const tarefas = [rpcListarPedidos({ p_desde: novoDesde.toISOString(), p_ate: base.toISOString() })];
+    if (!pedidosPendentesCarregados) tarefas.push(rpcListarPedidos({ p_incluir_pendentes: true }));
+    const rs = await Promise.all(tarefas);
+    const falha = rs.find(x => x.error);
+    if (falha) { if (!pedidosRpcIndisponivel) toastErro('carregar pedidos antigos', falha.error); return; }
+    rs.forEach(x => mesclarPedidos(x.data));
+    pedidosJanelaDesde = novoDesde;
+    pedidosPendentesCarregados = true;
+  } finally {
+    pedidosCarregandoHistorico = false;
+    renderPedidosList();
+  }
+}
+
+// Busca no servidor, em todo o histórico, por nome do cliente ou nº do pedido.
+function buscarNoHistoricoPedidos(imediato = false) {
+  clearTimeout(_timerBuscaPedidos);
+  const termo = (document.getElementById('busca-pedido')?.value || '').trim();
+  if (termo.length < 2 || pedidosRpcIndisponivel) return;
+  const executar = async () => {
+    const r = await rpcListarPedidos({ p_busca: termo, p_limite: 200 });
+    if (r.error) return;
+    if ((document.getElementById('busca-pedido')?.value || '').trim() !== termo) return; // digitou outra coisa
+    mesclarPedidos(r.data);
+    renderPedidosList();
+  };
+  if (imediato) executar(); else _timerBuscaPedidos = setTimeout(executar, 450);
+}
+
+function rodapePedidosHTML() {
+  if (pedidosCarregandoHistorico) return '<div class="card-sub" style="text-align:center;padding:12px">Carregando pedidos antigos...</div>';
+  if (currentPedidoFilter !== 'todos' || !pedidosJanelaDesde) return '';
+  return `<div style="text-align:center;padding:12px">
+    <div class="card-sub" style="margin-bottom:8px">Mostrando desde ${fmtData(pedidosJanelaDesde.toISOString())} e todos os pedidos pendentes. Para achar outro pedido, use a busca.</div>
+    <button class="btn btn-outline btn-sm" onclick="carregarHistoricoPedidos(${DIAS_JANELA_PEDIDOS})">Carregar mais ${DIAS_JANELA_PEDIDOS} dias</button>
+  </div>`;
+}
+
+async function loadPedidosLegado() {
   await loadEntregadoresList();
   const { data, error } = await fetchAllRows(() => sb.from('pedidos')
     .select('*, clientes(nome), usuarios!pedidos_entregador_id_fkey(nome), criador:usuarios!pedidos_criado_por_fkey(nome, role), itens_pedido(quantidade, tipo_vasilhame, marcas(nome, tipo, tamanho_litros))')
@@ -4401,11 +4586,13 @@ async function loadPedidos() {
 // dá pra tratar como uma seleção única, senão escolher um chip de status
 // sempre desliga "Hoje"/"Todos" (e vice-versa), sem deixar combinar as
 // duas (ex: pedidos de hoje com pagamento pendente).
-function filterPedidos(tipo) {
+function filterPedidos(tipo, opcoes = {}) {
   if (tipo === 'hoje' || tipo === 'todos') {
     currentPedidoFilter = tipo;
     document.getElementById('tab-pedidos-hoje').classList.toggle('active', tipo === 'hoje');
     document.getElementById('tab-pedidos-todos').classList.toggle('active', tipo === 'todos');
+    // "Todos" traz o histórico (últimos 30 dias + pendentes) na primeira vez
+    if (tipo === 'todos' && !opcoes.semCarregar && !pedidosJanelaDesde) carregarHistoricoPedidos(DIAS_JANELA_PEDIDOS);
   } else {
     // clicar de novo no chip já ativo desliga o filtro de status
     currentPedidoStatusFilter = currentPedidoStatusFilter === tipo ? null : tipo;
@@ -4432,6 +4619,7 @@ function aplicarFiltroPeriodoPedidos(inicio, fim, label) {
   document.getElementById('pedidos-filtro-periodo-texto').textContent = label;
   document.getElementById('pedidos-filtro-periodo').style.display = 'flex';
   renderPedidosList();
+  carregarPedidosPeriodo(inicio, fim).then(() => renderPedidosList());
 }
 
 function limparFiltroPeriodoPedidos() {
@@ -4452,7 +4640,8 @@ async function irParaPedidosPagamentoPendente() {
   goPage('pedidos');
   await loadPedidos();
   // Atalho do dashboard: pagamento pendente vale pra qualquer data, não só hoje.
-  filterPedidos('todos');
+  await garantirPendentesPedidos();
+  filterPedidos('todos', { semCarregar: true });
   filterPedidos('pagamento_pendente');
 }
 
@@ -4514,7 +4703,7 @@ function renderPedidosList() {
       (p.clientes?.nome || '').toLowerCase().includes(termoBusca) || String(p.numero).includes(termoBusca)
     );
   }
-  if (!lista.length) { el.innerHTML = emptyStateHTML(SVG.pedido, 'Nenhum pedido encontrado'); return; }
+  if (!lista.length) { el.innerHTML = emptyStateHTML(SVG.pedido, 'Nenhum pedido encontrado') + rodapePedidosHTML(); return; }
   el.innerHTML = lista.map(p => {
     const itensResumo = (p.itens_pedido || [])
       .map(it => `${it.quantidade}x ${it.marcas ? nomeMarcaComTamanho(it.marcas) : '—'}`)
@@ -4534,7 +4723,7 @@ function renderPedidosList() {
       </div>
     </div>
   `;
-  }).join('');
+  }).join('') + rodapePedidosHTML();
 }
 
 // ============================================================
@@ -4680,7 +4869,8 @@ async function abrirPedidoDetalhe(id) {
 // duas escrevem na mesma tabela.
 let confirmandoPagamento = false;
 
-async function confirmarPagamentoPedido() {
+async function confirmarPagamentoPedido() { return medir('confirmar pagamento', () => _confirmarPagamentoPedido()); }
+async function _confirmarPagamentoPedido() {
   if (confirmandoPagamento) return;
   confirmandoPagamento = true;
   try {
@@ -4705,15 +4895,15 @@ async function confirmarPagamentoPedido() {
     logAtividade('pagamento_confirmado', `Pedido #${p.numero} · ${p.clientes ? p.clientes.nome : '—'} · ${fmtMoeda(valor)} (${forma})`);
 
     toast(currentUserRole === 'caixa' ? 'Pagamento confirmado!' : 'Pagamento confirmado! (não soma na gaveta do caixa, já que não foi confirmado pelo caixa)');
-    await loadPedidos();
-    await loadClientes();
+    await Promise.all([atualizarPedido(id), atualizarPendentesClientes()]);
     abrirPedidoDetalhe(id);
   } finally {
     confirmandoPagamento = false;
   }
 }
 
-async function confirmarPagamentoParcela(forma, valor) {
+async function confirmarPagamentoParcela(forma, valor) { return medir('confirmar pagamento (parcela)', () => _confirmarPagamentoParcela(forma, valor)); }
+async function _confirmarPagamentoParcela(forma, valor) {
   if (confirmandoPagamento) return;
   confirmandoPagamento = true;
   try {
@@ -4737,8 +4927,7 @@ async function confirmarPagamentoParcela(forma, valor) {
     const baseMsg = `${labelsForma[forma] || forma} confirmado!`;
     logAtividade('pagamento_confirmado', `Pedido #${p.numero} · ${p.clientes ? p.clientes.nome : '—'} · ${fmtMoeda(valor)} (${forma})`);
     toast(currentUserRole === 'caixa' ? baseMsg : `${baseMsg} (não soma na gaveta do caixa)`);
-    await loadPedidos();
-    await loadClientes();
+    await Promise.all([atualizarPedido(id), atualizarPendentesClientes()]);
     abrirPedidoDetalhe(id);
   } finally {
     confirmandoPagamento = false;
@@ -4767,12 +4956,12 @@ async function estornarPagamento(pagamentoId) {
   logAtividade('pagamento_estornado', `Pedido #${pedidoRef?.numero ?? '—'} · ${pedidoRef?.clientes?.nome || '—'} · ${fmtMoeda(pagamento.valor)} (${labels[pagamento.forma] || pagamento.forma})`);
 
   toast('Pagamento estornado.');
-  await loadPedidos();
-  await loadClientes();
+  await Promise.all([atualizarPedido(id), atualizarPendentesClientes()]);
   abrirPedidoDetalhe(id);
 }
 
-async function marcarPedidoEntregue() {
+async function marcarPedidoEntregue() { return medir('marcar entregue', () => _marcarPedidoEntregue()); }
+async function _marcarPedidoEntregue() {
   if (_emAndamento.has('marcarEntregue')) return;
   _emAndamento.add('marcarEntregue');
   const _btn = document.getElementById('pd-btn-entregar');
@@ -4781,9 +4970,7 @@ async function marcarPedidoEntregue() {
     const id = currentPedidoDetalheId;
     await iniciarConfirmacaoEntrega(id, async () => {
       toast('Pedido marcado como entregue! Estoque e saldos atualizados.');
-      await loadClientes();
-      await loadEstoque();
-      await loadPedidos();
+      await Promise.all([loadClientes(), loadEstoque(), atualizarPedido(id)]);
       abrirPedidoDetalhe(id);
     });
   } finally {
@@ -4792,7 +4979,8 @@ async function marcarPedidoEntregue() {
   }
 }
 
-async function cancelarPedido() {
+async function cancelarPedido() { return medir('cancelar pedido', () => _cancelarPedido()); }
+async function _cancelarPedido() {
   const id = currentPedidoDetalheId;
   const p = allPedidos.find(x => x.id === id);
   if (!p) return;
@@ -4873,9 +5061,7 @@ async function cancelarPedido() {
 
   toast('Pedido cancelado.' + (jaEntregue ? ' Estoque e saldos revertidos.' : ''));
   closeModal('modal-pedido-detalhe');
-  await loadClientes();
-  await loadEstoque();
-  await loadPedidos();
+  await Promise.all([loadClientes(), loadEstoque(), atualizarPedido(p.id)]);
 }
 
 // Desfaz só a ENTREGA (estoque/comodato), mantendo o pedido aberto e os
@@ -4944,9 +5130,7 @@ async function estornarEntrega() {
 
   toast('Entrega estornada. Estoque e comodato revertidos.');
   closeModal('modal-pedido-detalhe');
-  await loadClientes();
-  await loadEstoque();
-  await loadPedidos();
+  await Promise.all([loadClientes(), loadEstoque(), atualizarPedido(p.id)]);
 }
 
 // ============================================================
@@ -5011,7 +5195,7 @@ function loadLogsAtuais() {
 }
 
 const ATIVIDADE_LABEL = {
-  login: 'Login', pedido_criado: 'Pedido Criado', pedido_editado: 'Pedido Editado', pedido_cancelado: 'Pedido Cancelado', backup_exportado: 'Backup Exportado',
+  login: 'Login', pedido_criado: 'Pedido Criado', pedido_editado: 'Pedido Editado', pedido_cancelado: 'Pedido Cancelado', backup_exportado: 'Backup Exportado', lento: 'Operação lenta',
   entrega_confirmada: 'Entrega Confirmada', entrega_estornada: 'Entrega Estornada',
   pagamento_confirmado: 'Pagamento Confirmado', pagamento_estornado: 'Pagamento Estornado',
   cliente_criado: 'Cliente Criado', cliente_alterado: 'Cliente Alterado', cliente_excluido: 'Cliente Excluído', cliente_transferido: 'Pedidos Transferidos',
