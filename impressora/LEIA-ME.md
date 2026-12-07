@@ -12,6 +12,24 @@ O PWA monta os bytes do cupom (`../impressora.js`) e entrega a um **agente local
 
 > Se o sistema Flask antigo (`../legado-flask/impressora/`) também usar a porta 9101, rode só um dos dois agentes por vez.
 
+## Vigia e botão "Reiniciar impressora" (Windows)
+
+O **vigia** (`vigia.pyw`) é um programa pequeno, sem janela, que fica sempre ligado: religa o agente sozinho em até ~5 s se ele cair e atende o botão **Reiniciar impressora** da tela da impressora (porta do agente + 1, ou `porta_vigia` no `config.json`; só neste computador e só para as origens permitidas). O botão não abre programa pelo navegador: só fala com o vigia pela rede, então funciona em qualquer navegador.
+
+**Uma vez por computador:** `python registrar-botao.py inicio` (o vigia passa a ligar junto com o Windows). Para desfazer: `python registrar-botao.py remover-inicio`. Alternativa manual: duplo clique em `iniciar-impressora.bat` (liga o vigia; pode fechar a janela). Se o botão avisar que o programa não está ativo, é o vigia que não está rodando: duplo clique no `.bat`. Registros em `vigia.log` e `agente.log`.
+
+### Jeito antigo (não usado mais pela tela): botão por protocolo
+
+O botão antigo chamava `depositoimpressora://ligar` → `ligar.pyw`; o Edge deste computador não o abriu.
+
+O navegador não abre programas sozinho, então o botão chama o endereço `depositoimpressora://ligar`, que o Windows entrega ao `ligar.pyw` (liga o agente em segundo plano, sem janela, e confere o Python/pywin32 e a impressora; se faltar algo, mostra uma janelinha em português). O agente é criado pelo próprio Windows (WMI), e não como filho do navegador: assim ele **não é encerrado** quando o navegador termina de abrir o programa. O que o agente escreve fica em `agente.log`; o que o `ligar.pyw` fez, em `ligar.log` (veja aqui se o botão não ligar).
+
+**Uma vez por computador** (só na conta do usuário, sem administrador): `python registrar-botao.py`. Para desfazer: `python registrar-botao.py remover`. Se a pasta do sistema mudar de lugar, rode de novo.
+
+**Ligar sozinha com o Windows** (recomendado; o botão fica como reserva): `python registrar-botao.py inicio`. Para desfazer: `python registrar-botao.py remover-inicio`.
+
+Na primeira vez o navegador pergunta se pode abrir o programa: marque "sempre permitir". O `iniciar-impressora.bat` continua valendo como alternativa (com janela). O botão "Desligar" usa `POST /desligar` do agente (só aceita as origens da lista).
+
 ## O que o agente garante
 
 - Escuta só em `127.0.0.1`.

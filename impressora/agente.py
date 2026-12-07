@@ -32,6 +32,7 @@ ORIGENS = set(CFG.get("origens_permitidas", [])) | {
 HOSTS = {f"localhost:{PORTA}", f"127.0.0.1:{PORTA}"}
 
 _trava_impressao = threading.Lock()
+SERVIDOR = None  # preenchido em main(); usado pelo /desligar
 
 
 # ---------- impressão ----------
@@ -145,6 +146,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self._barrar():
             return
+        if self.path == "/desligar":  # botão "Desligar" do sistema (só origens permitidas)
+            self._json(200, {"ok": True})
+            threading.Thread(target=SERVIDOR.shutdown, daemon=True).start()
+            return
         if self.path.startswith("/demo/"):
             nome = self.path[len("/demo/"):]
             if nome not in DEMOS:
@@ -180,7 +185,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    srv = ThreadingHTTPServer(("127.0.0.1", PORTA), Handler)
+    global SERVIDOR
+    srv = SERVIDOR = ThreadingHTTPServer(("127.0.0.1", PORTA), Handler)
     print(f"Agente de impressão em http://localhost:{PORTA}  "
           f"(impressora: {IMPRESSORA})")
     try:

@@ -11,9 +11,15 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Depósito do Mago | Gestão</title>
+<script>
+// Ambiente de TESTE: só existe quando a página roda neste computador (localhost) e o arquivo
+// config-teste.js está ao lado do index.html. No site publicado esse arquivo não existe e
+// o app usa sempre a produção. Ver docs/003_melhorias/03-ambiente-de-teste.md.
+if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') document.write('<script src="config-teste.js"><\/script>');
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="impressora.js"></script>
+<script src="impressora.js?v=2026-12-07.19"></script>
 <style>
 :root {
   --bg: #f4f7fb;
@@ -145,6 +151,45 @@ body {
 }
 .btn-acao:active { transform: scale(.97); box-shadow: 0 2px 8px rgba(14,165,196,.18); }
 .btn-acao.active { background: var(--primary); color: #fff; box-shadow: 0 4px 14px rgba(14,165,196,.28); }
+/* Novo pedido passo a passo: linha de item só aparece aberta ao tocar em ✎ */
+.pedido-item-row, .pedido-item-vazio-row { display: none; }
+.btn-acao.acao-verde { color: var(--green); border-color: var(--green); }
+.btn-acao.acao-verde:hover { background: var(--green); color: #fff; box-shadow: 0 6px 18px rgba(22,163,74,.3); }
+.btn-acao.acao-vermelha { color: var(--red); border-color: var(--red); }
+.btn-acao.acao-vermelha:hover { background: var(--red); color: #fff; box-shadow: 0 6px 18px rgba(220,38,38,.3); }
+.btn-acao.acao-amarela { color: var(--yellow); border-color: var(--yellow); }
+.btn-acao.acao-amarela:hover { background: var(--yellow); color: #fff; }
+.btn-acao.active.acao-verde { background: var(--green); color: #fff; }
+.pedido-card { border-left: 4px solid var(--border); }
+.np-acoes-linha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.np-acoes-linha:empty { display: none; }
+.np-acoes-linha .btn-acao { min-width: 0; padding: 12px 4px; }
+.pedido-sit { font-size: .78rem; font-weight: 700; }
+.np-wiz-disp { font-size: .68rem; opacity: .8; }
+.np-wiz-disp-grande { font-size: .8rem; }
+.np-wiz-disp-grande b { font-size: 1.25rem; font-weight: 800; }
+.np-wiz-legenda { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.np-wiz-legenda > div { text-align: center; padding: 8px 4px; border: 1px solid var(--border); border-radius: 8px; }
+.np-wiz-legenda input { width: 100%; box-sizing: border-box; text-align: center; font-size: 1.15rem; font-weight: 800; font-family: inherit; border: 1.5px solid var(--primary); border-radius: 8px; background: transparent; color: inherit; padding: 2px 0; margin-top: 2px; }
+.np-wiz-legenda small { display: block; font-size: .62rem; color: var(--muted); margin-top: 3px; }
+.np-wiz-legenda span { display: block; font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.np-wiz-legenda strong { font-size: 1.15rem; font-weight: 800; }
+.np-item-resumo .np-ir-destaque { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 700; font-size: .75rem; }
+.np-wiz { padding: 10px; background: var(--card); border: 1.5px solid var(--primary); border-radius: 10px; margin-bottom: 12px; }
+.np-wiz-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: .75rem; color: var(--muted); gap: 8px; }
+.np-wiz-titulo { font-size: .75rem; font-weight: 700; color: var(--muted); text-align: center; letter-spacing: .05em; text-transform: uppercase; margin-bottom: 8px; }
+.np-wiz-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.np-wiz-grade .btn-acao { min-height: 64px; }
+.np-wiz-grade .btn-acao.sem-estoque { opacity: .4; cursor: not-allowed; }
+.np-wiz-link { background: none; border: none; font-size: .75rem; color: var(--muted); cursor: pointer; padding: 2px 8px; font-family: inherit; }
+.np-wiz-qtd { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0; }
+.np-wiz-qtd button { width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid var(--primary); background: transparent; color: var(--primary); font-size: 1.6rem; cursor: pointer; font-family: inherit; }
+.np-wiz-qtd input { width: 96px; height: 56px; text-align: center; font-size: 2rem; font-weight: 800; font-family: inherit; border: 1.5px solid var(--border); border-radius: 12px; background: transparent; color: inherit; -moz-appearance: textfield; }
+.np-wiz-qtd input::-webkit-outer-spin-button, .np-wiz-qtd input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.np-item-resumo { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
+.np-item-resumo .np-ir-info { flex: 1; min-width: 0; font-size: .85rem; }
+.np-item-resumo .np-ir-sub { font-size: .72rem; color: var(--muted); }
+.np-item-resumo button { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px; cursor: pointer; color: var(--muted); font-family: inherit; }
 .stock-card { padding: 12px; text-align: center; }
 /* WIZARD (entrada de água) */
 .wizard-step-label { font-size: 0.85rem; font-weight: 700; text-align: center; margin-bottom: 12px; }
@@ -286,6 +331,12 @@ select.form-control option { background: var(--surface); }
   -webkit-tap-highlight-color: transparent;
 }
 .tab-btn-seg.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Pedidos: filtros compactos — Hoje/Todos dentro da busca e chips numa linha só (rola de lado) */
+.tabs-seg-mini { margin: 0; gap: 4px; flex-shrink: 0; }
+.tabs-seg-mini .tab-btn-seg { flex: none; padding: 5px 11px; font-size: 0.75rem; border-radius: 8px; border-width: 1px; }
+.tabs-linha { flex-wrap: nowrap; overflow-x: auto; gap: 4px; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: none; }
+.tabs-linha::-webkit-scrollbar { display: none; }
+.tabs-linha .tab-btn { flex-shrink: 0; padding: 4px 6px; font-size: 0.7rem; white-space: nowrap; }
 /* TOAST */
 .toast {
   position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%) translateY(20px);
@@ -607,21 +658,25 @@ select.form-control option { background: var(--surface); }
 
 <!-- ======= PAGE: PEDIDOS ======= -->
 <div class="page" id="page-pedidos">
-  <div class="search-box">
+  <div class="search-box" style="margin-bottom:8px;padding-right:5px">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    <input type="text" id="busca-pedido" placeholder="Buscar por cliente ou nº do pedido..." oninput="renderPedidosList(); buscarNoHistoricoPedidos()">
+    <input type="text" id="busca-pedido" placeholder="Cliente ou nº do pedido..." oninput="renderPedidosList(); buscarNoHistoricoPedidos()" style="min-width:0">
+    <div class="tabs-seg tabs-seg-mini">
+      <button class="tab-btn-seg active" id="tab-pedidos-hoje" onclick="filterPedidos('hoje')">Hoje</button>
+      <button class="tab-btn-seg" id="tab-pedidos-todos" onclick="filterPedidos('todos')">Todos</button>
+      <button class="tab-btn-seg" id="tab-pedidos-periodo" onclick="abrirPeriodoPedidos()" aria-label="Período personalizado" title="Período personalizado" style="display:flex;align-items:center;gap:4px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Período
+      </button>
+    </div>
   </div>
-  <div class="tabs-seg">
-    <button class="tab-btn-seg active" id="tab-pedidos-hoje" onclick="filterPedidos('hoje')">Hoje</button>
-    <button class="tab-btn-seg" id="tab-pedidos-todos" onclick="filterPedidos('todos')">Todos</button>
+  <div class="tabs-wrap tabs-linha">
+    <button class="tab-btn tab-chip-yellow" id="tab-pedidos-aguardando_pagamento" onclick="filterPedidos('aguardando_pagamento')">Aguardando pagamento</button>
+    <button class="tab-btn tab-chip-yellow" id="tab-pedidos-a_entregar" onclick="filterPedidos('a_entregar')">A entregar</button>
+    <button class="tab-btn tab-chip-red" id="tab-pedidos-a_receber" onclick="filterPedidos('a_receber')">A receber</button>
+    <button class="tab-btn tab-chip-green" id="tab-pedidos-concluido" onclick="filterPedidos('concluido')">Concluídos</button>
+    <button class="tab-btn" id="tab-pedidos-cancelada" onclick="filterPedidos('cancelada')">Cancelados</button>
   </div>
-  <div class="tabs-wrap">
-    <button class="tab-btn tab-chip-yellow" id="tab-pedidos-pendente" onclick="filterPedidos('pendente')">Entrega Pendente</button>
-    <button class="tab-btn tab-chip-yellow" id="tab-pedidos-pagamento_pendente" onclick="filterPedidos('pagamento_pendente')">Pagamento Pendente</button>
-    <button class="tab-btn tab-chip-green" id="tab-pedidos-pagos" onclick="filterPedidos('pagos')">Pagos</button>
-    <button class="tab-btn tab-chip-green" id="tab-pedidos-entregue" onclick="filterPedidos('entregue')">Entregues</button>
-    <button class="tab-btn tab-chip-red" id="tab-pedidos-cancelada" onclick="filterPedidos('cancelada')">Cancelados</button>
-  </div>
+  <div id="pedidos-resumo" class="card-sub" style="margin:2px 2px 8px"></div>
   <div id="pedidos-filtro-periodo" class="card" style="display:none;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px">
     <div class="card-sub" id="pedidos-filtro-periodo-texto" style="margin:0"></div>
     <button class="btn btn-outline btn-sm" onclick="limparFiltroPeriodoPedidos()">Limpar filtro</button>
@@ -1457,6 +1512,7 @@ select.form-control option { background: var(--surface); }
     <div class="modal-title" id="np-modal-titulo">Novo Pedido</div>
     <input type="hidden" id="np-pedido-id">
 
+    <div id="np-etapa-itens">
     <div class="form-group">
       <label class="form-label">Cliente</label>
       <input type="hidden" id="np-cliente-id">
@@ -1465,6 +1521,9 @@ select.form-control option { background: var(--surface); }
       </div>
       <div class="picker-list" id="np-cliente-picker"></div>
       <div class="card-sub" id="np-cliente-selecionado" style="margin-top:6px"></div>
+      <div id="np-repetir" style="display:none;margin-top:8px">
+        <button type="button" class="btn btn-outline btn-block" onclick="npRepetirUltimo()">↻ Repetir último pedido deste cliente</button>
+      </div>
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
@@ -1531,12 +1590,25 @@ select.form-control option { background: var(--surface); }
       </div>
     </div>
 
+    <div id="np-wizard" class="np-wiz" style="display:none"></div>
+    <div id="np-resumo"></div>
     <div id="np-itens-container"></div>
     <div id="np-vazios-container" style="margin-bottom:4px"></div>
+    <button type="button" class="btn btn-primary btn-block" id="np-btn-seguir" style="display:none;margin-top:6px" onclick="npSeguirParaPagamento()">Seguir para pagamento →</button>
+    </div>
 
+    <div id="np-final" style="display:none">
+    <div style="margin-bottom:10px"><button type="button" class="np-wiz-link" style="padding-left:0" onclick="npIrEtapa('itens')">← Voltar aos itens</button></div>
     <div class="form-group">
       <label class="form-label">Forma de Pagamento</label>
-      <select class="form-control" id="np-forma-pagamento" onchange="onFormaPagamentoChangeNP()">
+      <div class="np-wiz-grade" id="np-pagto-cards">
+        <button type="button" class="btn-acao" data-forma="dinheiro" onclick="rippleBtnAcao(event);npEscolherPagamento('dinheiro')"><span style="font-size:.85rem;font-weight:700">Dinheiro</span></button>
+        <button type="button" class="btn-acao" data-forma="pix" onclick="rippleBtnAcao(event);npEscolherPagamento('pix')"><span style="font-size:.85rem;font-weight:700">Pix</span></button>
+        <button type="button" class="btn-acao" data-forma="cartao_credito" onclick="rippleBtnAcao(event);npEscolherPagamento('cartao_credito')"><span style="font-size:.85rem;font-weight:700">Cartão de Crédito</span></button>
+        <button type="button" class="btn-acao" data-forma="multiplo" onclick="rippleBtnAcao(event);npEscolherPagamento('multiplo')"><span style="font-size:.85rem;font-weight:700">Múltiplas formas</span></button>
+      </div>
+      <select class="form-control" id="np-forma-pagamento" style="display:none" onchange="onFormaPagamentoChangeNP()">
+        <option value="">Selecione a forma de pagamento...</option>
         <option value="dinheiro">Dinheiro</option>
         <option value="pix">Pix</option>
         <option value="cartao_credito">Cartão de Crédito</option>
@@ -1581,12 +1653,21 @@ select.form-control option { background: var(--surface); }
       <textarea class="form-control" id="np-observacao" rows="2"></textarea>
     </div>
 
-    <div class="stat-card" style="margin-bottom:14px">
-      <div class="stat-val" id="np-total">R$ 0,00</div>
-      <div class="stat-lbl">Total do Pedido</div>
+    <button type="button" class="btn btn-primary btn-block" id="np-btn-resumo" style="display:none" onclick="npIrParaResumo()">Ir para o resumo do pedido →</button>
     </div>
 
-    <button class="btn btn-primary btn-block" id="np-btn-salvar" onclick="salvarPedido()">Salvar Pedido</button>
+    <div id="np-etapa-resumo" style="display:none">
+      <div style="margin-bottom:10px"><button type="button" class="np-wiz-link" style="padding-left:0" onclick="npIrEtapa('pagamento')">← Voltar ao pagamento</button></div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="form-label" style="margin-bottom:6px">Resumo do pedido</div>
+        <div id="np-resumo-final"></div>
+      </div>
+      <div class="stat-card" style="margin-bottom:14px">
+        <div class="stat-val" id="np-total">R$ 0,00</div>
+        <div class="stat-lbl">Total do Pedido</div>
+      </div>
+      <button class="btn btn-primary btn-block" id="np-btn-salvar" onclick="salvarPedido()">Salvar Pedido</button>
+    </div>
   </div>
 </div>
 
@@ -1606,18 +1687,13 @@ select.form-control option { background: var(--surface); }
     <div id="pd-pagamentos-confirmados" class="card" style="display:none"></div>
 
     <div id="pd-pagamento-card" class="card" style="display:none">
-      <div class="card-title" style="margin-bottom:10px">Confirmar Pagamento</div>
+      <div class="card-title" style="margin-bottom:10px">Confirmar pagamento</div>
       <div class="card-sub" id="pd-pagamento-info" style="margin-bottom:8px"></div>
       <div id="pd-pagamento-conteudo"></div>
     </div>
 
-    <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px" id="pd-btn-imprimir" onclick="Impressora.imprimirPedido(currentPedidoDetalheId)">Imprimir Cupom</button>
-    <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px" id="pd-btn-editar" onclick="abrirEditarPedido(currentPedidoDetalheId)">Editar Pedido</button>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <button class="btn btn-success btn-sm" style="flex:1" id="pd-btn-entregar" onclick="marcarPedidoEntregue()">Marcar Entregue</button>
-      <button class="btn btn-outline btn-sm" style="flex:1;color:var(--red);border-color:var(--red)" id="pd-btn-cancelar" onclick="cancelarPedido()">Cancelar Pedido</button>
-    </div>
-    <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px;color:var(--yellow);border-color:var(--yellow)" id="pd-btn-estornar" onclick="estornarEntrega()">Estornar Entrega</button>
+    <div id="pd-acoes" class="np-acoes-linha" style="margin-top:12px"></div>
+    <div id="pd-acoes2" class="np-acoes-linha"></div>
   </div>
 </div>
 
@@ -1641,14 +1717,88 @@ select.form-control option { background: var(--surface); }
   </div>
 </div>
 
+<!-- ===== MODAL: período personalizado da lista de pedidos ===== -->
+<div class="modal-overlay" id="modal-periodo-pedidos">
+  <div class="modal">
+    <div class="modal-title">Período dos pedidos</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+      <button type="button" class="tab-btn" onclick="periodoPedidosAtalho('ontem')">Ontem</button>
+      <button type="button" class="tab-btn" onclick="periodoPedidosAtalho('7dias')">Últimos 7 dias</button>
+      <button type="button" class="tab-btn" onclick="periodoPedidosAtalho('semana')">Esta semana</button>
+      <button type="button" class="tab-btn" onclick="periodoPedidosAtalho('mes')">Este mês</button>
+      <button type="button" class="tab-btn" onclick="periodoPedidosAtalho('mesPassado')">Mês passado</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
+      <input type="date" class="form-control" id="pp-inicio" style="flex:1;padding:8px;font-size:.85rem">
+      <span class="card-sub">até</span>
+      <input type="date" class="form-control" id="pp-fim" style="flex:1;padding:8px;font-size:.85rem">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="btn btn-outline" onclick="closeModal('modal-periodo-pedidos')">Voltar</button>
+      <button class="btn btn-primary" onclick="aplicarPeriodoPersonalizadoPedidos()">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: escolher qual pagamento estornar (quando há mais de um) ===== -->
+<div class="modal-overlay" id="modal-escolher-pagamento" style="z-index:250">
+  <div class="modal">
+    <div class="modal-title">Qual pagamento estornar?</div>
+    <div id="ep-lista" style="display:grid;gap:8px;margin-bottom:12px"></div>
+    <button class="btn btn-outline btn-block" onclick="closeModal('modal-escolher-pagamento')">Voltar</button>
+  </div>
+</div>
+
+<!-- ===== MODAL: confirmação própria (substitui o confirm() nativo, que alguns navegadores bloqueiam) ===== -->
+<div class="modal-overlay" id="modal-confirmar-acao" style="z-index:300" onclick="if(event.target===this) confirmarAcaoResponder(false)">
+  <div class="modal">
+    <div class="modal-title" id="ca-titulo">Confirmar</div>
+    <div id="ca-texto" style="white-space:pre-line;font-size:.95rem;line-height:1.45;margin-bottom:18px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="btn btn-outline" onclick="confirmarAcaoResponder(false)">Voltar</button>
+      <button class="btn btn-primary" id="ca-ok" onclick="confirmarAcaoResponder(true)">Confirmar</button>
+    </div>
+  </div>
+</div>
+
 </div>
 
 <script>
 // ============================================================
 // CONFIG SUPABASE
 // ============================================================
-const SUPABASE_URL = 'https://aueepetytodhxaakvhrk.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_WjAxG5DYstcE-aa7XiUsRg_KNkCsH4z';
+const REF_PRODUCAO = 'aueepetytodhxaakvhrk';
+const URL_PRODUCAO = 'https://' + REF_PRODUCAO + '.supabase.co';
+const CHAVE_PRODUCAO = 'sb_publishable_WjAxG5DYstcE-aa7XiUsRg_KNkCsH4z';
+
+// Fora do localhost: sempre produção. No localhost: SÓ roda se houver config-teste.js
+// apontando para um projeto que NÃO seja o de produção; caso contrário o app não inicia
+// (para ninguém mexer na produção achando que é o teste).
+function resolverAmbiente(hostname, configTeste) {
+  const local = hostname === 'localhost' || hostname === '127.0.0.1';
+  if (!local) return { local: false, teste: false, url: URL_PRODUCAO, key: CHAVE_PRODUCAO };
+  if (!configTeste || !configTeste.url || !configTeste.key) {
+    return { local: true, bloqueado: 'Este endereço (localhost) só funciona no ambiente de TESTE e falta o arquivo config-teste.js ao lado do index.html. Para proteger a produção, o sistema não iniciou.' };
+  }
+  if (String(configTeste.url).includes(REF_PRODUCAO)) {
+    return { local: true, bloqueado: 'O config-teste.js aponta para o projeto de PRODUÇÃO. Para proteger os dados reais, o sistema não iniciou.' };
+  }
+  return { local: true, teste: true, url: configTeste.url, key: configTeste.key };
+}
+const AMBIENTE = resolverAmbiente(location.hostname, window.CONFIG_TESTE);
+if (AMBIENTE.bloqueado) {
+  document.body.innerHTML = '<div style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:24px;border:3px solid #b91c1c;border-radius:12px;color:#7f1d1d;background:#fef2f2"><b>Ambiente bloqueado</b><br><br>' + AMBIENTE.bloqueado + '</div>';
+  throw new Error(AMBIENTE.bloqueado);
+}
+if (AMBIENTE.teste) {
+  document.title = '[TESTE] ' + document.title;
+  const faixa = document.createElement('div');
+  faixa.textContent = 'AMBIENTE DE TESTE · dados fictícios';
+  faixa.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#b91c1c;color:#fff;font:700 11px/16px system-ui,sans-serif;text-align:center;pointer-events:none;letter-spacing:.04em';
+  document.body.appendChild(faixa);
+}
+const SUPABASE_URL = AMBIENTE.url;
+const SUPABASE_KEY = AMBIENTE.key;
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // ============================================================
@@ -1661,7 +1811,7 @@ let currentUserId = null;
 // dias nunca recarrega sozinho e seguia rodando código antigo (foi assim que
 // o caixa continuou gravando sem autor depois da correção). A checagem abaixo
 // compara esta constante com a do index.html publicado e recarrega o app.
-const APP_VERSION = '2026-12-01.3';
+const APP_VERSION = '2026-12-07.19';
 
 async function checarVersaoNova() {
   if (!navigator.onLine) return;
@@ -1872,6 +2022,27 @@ function openModal(id) {
 }
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
+}
+// Confirmação em modal próprio: devolve Promise<boolean>. Substitui o
+// confirm() nativo, que o navegador embutido/alguns celulares bloqueiam
+// (devolvia false e a ação "não acontecia").
+let _confirmarAcaoResolver = null;
+function confirmarAcao(texto, opts = {}) {
+  if (_confirmarAcaoResolver) _confirmarAcaoResolver(false);
+  document.getElementById('ca-titulo').textContent = opts.titulo || 'Confirmar';
+  document.getElementById('ca-texto').textContent = texto;
+  const ok = document.getElementById('ca-ok');
+  ok.textContent = opts.textoOk || 'Confirmar';
+  ok.style.background = opts.perigo ? 'var(--danger, #dc2626)' : '';
+  ok.style.borderColor = opts.perigo ? 'var(--danger, #dc2626)' : '';
+  openModal('modal-confirmar-acao');
+  return new Promise(res => { _confirmarAcaoResolver = res; });
+}
+function confirmarAcaoResponder(valor) {
+  closeModal('modal-confirmar-acao');
+  const r = _confirmarAcaoResolver;
+  _confirmarAcaoResolver = null;
+  if (r) r(valor);
 }
 document.addEventListener('click', e => {
   document.querySelectorAll('.modal-overlay.open').forEach(el => {
@@ -2487,12 +2658,12 @@ async function excluirLote(id) {
     return;
   }
 
-  const primeiraConfirmacao = confirm(
+  const primeiraConfirmacao = await confirmarAcao(
     `Excluir o lote "${nomeLote}" (${lote.qtd_cheios} cheios)?\n\nIsso também apaga o histórico de movimentos (entradas, ajustes, avarias) desse lote.`
   );
   if (!primeiraConfirmacao) return;
 
-  const segundaConfirmacao = confirm(`Tem certeza ABSOLUTA? Essa ação não pode ser desfeita.\n\nLote: ${nomeLote}`);
+  const segundaConfirmacao = await confirmarAcao(`Tem certeza ABSOLUTA? Essa ação não pode ser desfeita.\n\nLote: ${nomeLote}`, { titulo: 'Excluir lote', perigo: true, textoOk: 'Excluir' });
   if (!segundaConfirmacao) return;
 
   const { error: errMov } = await sb.from('movimentos_estoque').delete().eq('lote_id', id);
@@ -3250,13 +3421,13 @@ async function excluirCliente() {
   const c = allClientes.find(x => x.id === id);
   if (!id || !c) return;
 
-  const primeiraConfirmacao = confirm(
+  const primeiraConfirmacao = await confirmarAcao(
     `Excluir o cliente "${c.nome}"?\n\nTodo o histórico de pagamentos de pendência e de vasilhames em comodato desse cliente será perdido permanentemente.`
   );
   if (!primeiraConfirmacao) return;
 
-  const segundaConfirmacao = confirm(
-    `Tem certeza ABSOLUTA? Essa ação não pode ser desfeita.\n\nCliente: ${c.nome}`
+  const segundaConfirmacao = await confirmarAcao(
+    `Tem certeza ABSOLUTA? Essa ação não pode ser desfeita.\n\nCliente: ${c.nome}`, { titulo: 'Excluir cliente', perigo: true, textoOk: 'Excluir' }
   );
   if (!segundaConfirmacao) return;
 
@@ -3315,7 +3486,7 @@ async function confirmarTransferenciaCliente(destinoId) {
   const origem = allClientes.find(x => x.id === origemId);
   const destino = allClientes.find(x => x.id === destinoId);
   if (!origem || !destino) return;
-  if (!confirm(`Transferir todos os pedidos, pagamentos e comodato de "${origem.nome}" pra "${destino.nome}"?\n\nIsso não pode ser desfeito. "${origem.nome}" fica sem nenhum vínculo depois (pode ser excluído).`)) return;
+  if (!(await confirmarAcao(`Transferir todos os pedidos, pagamentos e comodato de "${origem.nome}" pra "${destino.nome}"?\n\nIsso não pode ser desfeito. "${origem.nome}" fica sem nenhum vínculo depois (pode ser excluído).`, { titulo: 'Transferir cliente' }))) return;
 
   const { error: errPedidos } = await sb.from('pedidos').update({ cliente_id: destinoId }).eq('cliente_id', origemId);
   if (errPedidos) { toastErro('transferir pedidos', errPedidos); return; }
@@ -3690,6 +3861,7 @@ async function selecionarClientePedido(id) {
     if (marca) row.querySelector('.item-preco').value = precoComDesconto(marca).toFixed(2);
     atualizarItemPedido(idx);
   });
+  renderResumoNP();
 }
 
 // Atalho pra cadastrar cliente sem perder o que já foi preenchido no
@@ -3762,9 +3934,12 @@ function itemPedidoRowHTML(idx, tipo, tamanho) {
 function adicionarItemPedido(tipo, tamanho) {
   const idx = pedidoItemSeq++;
   document.getElementById('np-itens-container').insertAdjacentHTML('beforeend', itemPedidoRowHTML(idx, tipo, tamanho));
+  return idx;
 }
 
 function mostrarTipoSeletorNP(modo) {
+  if (!document.getElementById('np-cliente-id').value) { toast('Selecione o cliente primeiro', true); return; }
+  npWizFechar();
   _npPendingModo = modo;
   const labels = { cheio: 'Tipo de vasilhame cheio', vazio: 'Tipo de vasilhame vazio' };
   document.getElementById('np-tipo-seletor-label').textContent = labels[modo] || 'Selecione o tipo';
@@ -3789,7 +3964,7 @@ function confirmarTipoPedidoNP(tipo) {
   }
   fecharTipoSeletorNP();
   if (modo === 'cheio') {
-    adicionarItemPedido(tipo);
+    npWizIniciar(tipo, null);
   } else if (modo === 'vazio') {
     if (tipo === 'agua' && !allEstoqueVazios.some(v => v.quantidade > 0)) {
       toast('Sem vasilhames vazios de água em estoque', true); return;
@@ -3797,14 +3972,14 @@ function confirmarTipoPedidoNP(tipo) {
     if (tipo === 'gas' && !allEstoqueGas.some(g => g.qtd_vazios > 0)) {
       toast('Sem botijões vazios de gás em estoque', true); return;
     }
-    adicionarItemVazioNP(tipo);
+    npWizIniciarVazio(tipo);
   }
 }
 
 function confirmarTamanhoNP(tamanho) {
   const tipo = _npPendingTipo;
   fecharTipoSeletorNP();
-  adicionarItemPedido(tipo, tamanho);
+  npWizIniciar(tipo, tamanho);
 }
 
 // Preenche uma linha recém-criada com os dados de um item_pedido já
@@ -3830,6 +4005,606 @@ function removerItemPedido(idx) {
   const row = document.querySelector(`.pedido-item-row[data-idx="${idx}"]`);
   if (row) row.remove();
   recalcularTotalPedido();
+}
+
+// ============================================================
+// PEDIDOS: ASSISTENTE DE ITEM (passo a passo de cards)
+// Cheio:  Marca -> Lote (água) -> Tipo (troca/venda/comodato) -> Quantidade
+// Vazio:  Água: Tamanho -> Validade -> Quantidade e preço | Gás: Marca -> Quantidade e preço
+// Editar: quantidade/preço (e lote) de um item já na lista.
+// No fim grava na mesma linha de dados de sempre (.pedido-item-row /
+// .pedido-item-vazio-row, escondidas), então salvar, estoque e edição de
+// pedido continuam usando a lógica existente.
+// ============================================================
+let _npW = null;
+const NP_VASILHAME_LABEL = { troca: 'Troca', venda: 'Venda do vasilhame', comodato: 'Comodato' };
+
+function npWizIniciar(tipo, tamanho) {
+  _npW = { modo: 'cheio', tipo, tamanho: tamanho || null, marcaId: null, loteId: null, vasilhame: null, qtd: 1, preco: 0, mostrarPreco: false, idx: -1 };
+  npWizRender();
+  renderResumoNP();
+}
+
+function npWizIniciarVazio(tipo) {
+  _npW = { modo: 'vazio', tipo, tamanho: null, ano: null, marcaId: null, qtd: 1, preco: 0, mostrarPreco: true, idx: -1 };
+  npWizRender();
+  renderResumoNP();
+}
+
+// Abre o editor de um item já adicionado. kind: 'cheio' | 'vazio'
+function npWizEditar(kind, idx) {
+  if (kind === 'vazio') {
+    const row = document.querySelector(`.pedido-item-vazio-row[data-idx="${idx}"]`);
+    if (!row) return;
+    const tipo = row.dataset.tipoVazio || 'agua';
+    _npW = { modo: 'editar', kind: 'vazio', idx, tipo, qtd: parseInt(row.querySelector('.vazio-qtd').value || 1, 10) || 1,
+      preco: parseFloat(row.querySelector('.vazio-preco').value || 0), mostrarPreco: true,
+      tamanho: tipo === 'agua' ? parseInt(row.querySelector('.vazio-tamanho').value, 10) : null,
+      ano: tipo === 'agua' ? parseInt(row.querySelector('.vazio-ano').value || 0, 10) : null,
+      marcaId: tipo === 'gas' ? row.querySelector('.vazio-gas-marca').value : null };
+  } else {
+    const row = document.querySelector(`.pedido-item-row[data-idx="${idx}"]`);
+    if (!row) return;
+    const r = lerItemRow(row);
+    const marca = allMarcas.find(m => m.id === r.marcaId);
+    if (!marca) return;
+    _npW = { modo: 'editar', kind: 'cheio', idx, tipo: marca.tipo, tamanho: marca.tamanho_litros || null, marcaId: r.marcaId, loteId: r.loteId || null,
+      vasilhame: r.tipoVasilhame, qtd: r.quantidade || 1, preco: r.precoUnitario, precoVas: r.precoVasilhame, mostrarPreco: false };
+  }
+  npWizRender();
+  renderResumoNP();
+}
+
+function npWizFechar() {
+  _npW = null;
+  const el = document.getElementById('np-wizard');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+  renderResumoNP();
+}
+
+function npWizPasso(w) {
+  if (w.modo === 'editar') return (w.kind === 'cheio' && w.tipo === 'agua' && !w.loteId) ? 'lote' : 'qtd';
+  if (w.modo === 'vazio') {
+    if (w.tipo === 'agua') return !w.tamanho ? 'tamanho' : !w.ano ? 'ano' : 'qtd';
+    return !w.marcaId ? 'marca' : 'qtd';
+  }
+  if (!w.marcaId) return 'marca';
+  if (w.tipo === 'agua' && !w.loteId) return 'lote';
+  if (!w.vasilhame) return 'vasilhame';
+  return 'qtd';
+}
+
+// ---- disponibilidade (estoque físico − reservas de pedidos pendentes − o que já está neste formulário)
+function npVazioNoForm(filtro, excludeIdx) {
+  let total = 0;
+  document.querySelectorAll('.pedido-item-vazio-row').forEach(row => {
+    if (parseInt(row.dataset.idx, 10) === excludeIdx) return;
+    const tipo = row.dataset.tipoVazio || 'agua';
+    if (filtro(row, tipo)) total += parseInt(row.querySelector('.vazio-qtd').value || 0, 10) || 0;
+  });
+  return total;
+}
+function npDispVazioAgua(tamanho, ano, excludeIdx) {
+  const v = allEstoqueVazios.find(x => x.tamanho_litros === tamanho && x.ano_validade === ano);
+  const fisico = v ? v.quantidade : 0;
+  const reservado = reservasVazioPendentes[`${tamanho}_${ano}`] || 0;
+  const noForm = npVazioNoForm((row, tipo) => tipo === 'agua' && parseInt(row.querySelector('.vazio-tamanho').value, 10) === tamanho && parseInt(row.querySelector('.vazio-ano').value || 0, 10) === ano, excludeIdx);
+  return Math.max(0, fisico - reservado - noForm);
+}
+function npDispVazioGas(marcaId, excludeIdx) {
+  const g = allEstoqueGas.find(x => x.marca_id === marcaId);
+  const fisico = g ? g.qtd_vazios : 0;
+  const reservado = reservasGasVazioPendentes[marcaId] || 0;
+  const noForm = npVazioNoForm((row, tipo) => tipo === 'gas' && row.querySelector('.vazio-gas-marca').value === marcaId, excludeIdx);
+  return Math.max(0, fisico - reservado - noForm);
+}
+function npWizExcl(w) { return w.modo === 'editar' ? w.idx : -1; }
+
+function npWizMarcas(w) {
+  return allMarcas.filter(m => m.ativo && m.tipo === w.tipo && (w.tipo !== 'agua' || !w.tamanho || m.tamanho_litros === w.tamanho));
+}
+function npWizLotes(marca, excludeIdx) {
+  return allLotes
+    .filter(l => l.marca_id === marca.id)
+    .map(l => ({ ...l, disp: disponivelParaItem(marca, l.id, excludeIdx) }))
+    .filter(l => l.disp > 0)
+    .sort((a, b) => a.ano_validade - b.ano_validade);
+}
+function npWizDisponivelMarca(marca) {
+  return marca.tipo === 'agua'
+    ? npWizLotes(marca, -1).reduce((s, l) => s + l.disp, 0)
+    : disponivelParaItem(marca, null, -1);
+}
+
+function npWizDisponivelEscolha(w) {
+  const excl = npWizExcl(w);
+  if (w.modo === 'vazio' || (w.modo === 'editar' && w.kind === 'vazio')) {
+    return w.tipo === 'agua' ? npDispVazioAgua(w.tamanho, w.ano, excl) : npDispVazioGas(w.marcaId, excl);
+  }
+  const marca = allMarcas.find(m => m.id === w.marcaId);
+  return marca ? disponivelParaItem(marca, w.tipo === 'agua' ? w.loteId : null, excl) : 0;
+}
+
+function npWizPrecoTabela(w) {
+  if (w.modo === 'vazio') return w.tipo === 'agua' ? (precoVasilhameAvulso || 0) : 0;
+  const marca = allMarcas.find(m => m.id === w.marcaId);
+  return marca ? precoComDesconto(marca) : 0;
+}
+
+// valor por unidade que aparece na legenda (troca/venda do vasilhame soma o vasilhame)
+function npWizUnit(w) {
+  const extra = w.modo === 'editar' ? (w.precoVas || 0) : (w.vasilhame === 'venda' ? (precoVasilhameAvulso || 0) : 0);
+  return (w.preco || 0) + (w.modo === 'vazio' || w.kind === 'vazio' ? 0 : extra);
+}
+
+function npWizMigalhas(w) {
+  const m = [];
+  if (w.modo === 'editar') m.push('Editar item');
+  else m.push(w.modo === 'vazio' ? 'Vazio' : 'Cheio');
+  m.push(w.tipo === 'agua' ? 'Água' : 'Gás');
+  if (w.tipo === 'agua' && w.tamanho) m.push(w.tamanho + 'L');
+  const marca = allMarcas.find(x => x.id === w.marcaId);
+  if (marca) m.push(escapeHtml(marca.nome));
+  if (w.ano) m.push('Val. ' + w.ano);
+  const lote = allLotes.find(l => l.id === w.loteId);
+  if (lote) m.push('Val. ' + lote.ano_validade);
+  if (w.vasilhame) m.push(NP_VASILHAME_LABEL[w.vasilhame]);
+  return m.join(' › ');
+}
+
+function npWizLegendaHTML(w) {
+  const vazio = w.modo === 'vazio' || w.kind === 'vazio';
+  const disp = npWizDisponivelEscolha(w);
+  const extra = vazio ? 0 : (w.modo === 'editar' ? (w.precoVas || 0) : (w.vasilhame === 'venda' ? (precoVasilhameAvulso || 0) : 0));
+  const notas = [];
+  if (!vazio) notas.push(`tabela ${fmtMoeda(npWizPrecoTabela(w))}`);
+  if (extra > 0) notas.push(`+ ${fmtMoeda(extra)} vasilhame`);
+  return `<div class="np-wiz-legenda">
+      <div><span>Valor (R$)</span>
+        <input type="number" id="np-wiz-preco-input" step="0.01" min="0" inputmode="decimal" placeholder="0,00" value="${w.preco ? Number(w.preco).toFixed(2) : ''}" oninput="npWizPrecoDigitado(this.value)" onfocus="this.select()">
+        ${notas.length ? `<small>${notas.join(' · ')}</small>` : ''}</div>
+      <div><span>Disponível</span><strong id="np-wiz-disp">${disp}</strong></div>
+      <div><span>Subtotal</span><strong id="np-wiz-sub">${fmtMoeda(npWizUnit(w) * (w.qtd || 0))}</strong></div>
+    </div>`;
+}
+
+function npWizRender() {
+  const w = _npW;
+  const el = document.getElementById('np-wizard');
+  if (!el) return;
+  if (!w) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const passo = npWizPasso(w);
+  const excl = npWizExcl(w);
+  let corpo = '';
+
+  if (passo === 'marca') {
+    let itens;
+    if (w.modo === 'vazio') {
+      itens = allEstoqueGas.filter(g => g.qtd_vazios > 0).map(g => ({ id: g.marca_id, nome: g.marcas ? g.marcas.nome : '—', disp: npDispVazioGas(g.marca_id, -1), preco: null }));
+    } else {
+      itens = npWizMarcas(w).map(m => ({ id: m.id, nome: m.nome, disp: npWizDisponivelMarca(m), preco: precoComDesconto(m) }));
+    }
+    corpo = '<div class="np-wiz-titulo">Escolha a marca</div>' + (itens.length
+      ? '<div class="np-wiz-grade">' + itens.map(m => {
+          const livre = m.disp > 0;
+          return `<button type="button" class="btn-acao${livre ? '' : ' sem-estoque'}" ${livre ? `onclick="rippleBtnAcao(event);npWizEscolher('marca','${m.id}')"` : 'disabled'}>
+            <span style="font-size:.85rem;font-weight:700;text-align:center">${escapeHtml(m.nome)}</span>
+            ${m.preco !== null ? `<span style="font-size:.95rem;font-weight:800">${fmtMoeda(m.preco)}</span>` : ''}
+            <span class="np-wiz-disp">${livre ? m.disp + ' disp.' : 'sem estoque'}</span>
+          </button>`;
+        }).join('') + '</div>'
+      : '<div class="picker-empty">Nenhuma marca disponível</div>');
+  } else if (passo === 'lote') {
+    const marca = allMarcas.find(m => m.id === w.marcaId);
+    const lotes = marca ? npWizLotes(marca, excl) : [];
+    corpo = '<div class="np-wiz-titulo">Escolha a validade do lote</div>' + (lotes.length
+      ? '<div class="np-wiz-grade">' + lotes.map(l => `<button type="button" class="btn-acao" onclick="rippleBtnAcao(event);npWizEscolher('lote','${l.id}')">
+            <span style="font-size:.7rem">Validade</span>
+            <span style="font-size:1.4rem;font-weight:800;line-height:1">${l.ano_validade}</span>
+            <span class="np-wiz-disp-grande"><b>${l.disp}</b> disponíveis</span>
+          </button>`).join('') + '</div>'
+      : '<div class="picker-empty">Nenhum lote com estoque</div>');
+  } else if (passo === 'tamanho') {
+    const tamanhos = [...new Set(allEstoqueVazios.filter(v => v.quantidade > 0).map(v => v.tamanho_litros))].sort((a, b) => b - a);
+    corpo = '<div class="np-wiz-titulo">Tamanho do vasilhame vazio</div>' + (tamanhos.length
+      ? '<div class="np-wiz-grade">' + tamanhos.map(t => {
+          const total = allEstoqueVazios.filter(v => v.tamanho_litros === t).reduce((s, v) => s + npDispVazioAgua(t, v.ano_validade, -1), 0);
+          return `<button type="button" class="btn-acao" onclick="rippleBtnAcao(event);npWizEscolher('tamanho',${t})">
+            <span style="font-size:1.5rem;font-weight:800;line-height:1">${t}</span>
+            <span style="font-size:.72rem;font-weight:700">Litros</span>
+            <span class="np-wiz-disp-grande"><b>${total}</b> disponíveis</span>
+          </button>`;
+        }).join('') + '</div>'
+      : '<div class="picker-empty">Sem vasilhames vazios em estoque</div>');
+  } else if (passo === 'ano') {
+    const anos = allEstoqueVazios.filter(v => v.tamanho_litros === w.tamanho && v.quantidade > 0)
+      .map(v => ({ ano: v.ano_validade, disp: npDispVazioAgua(w.tamanho, v.ano_validade, excl) }))
+      .filter(a => a.disp > 0).sort((a, b) => a.ano - b.ano);
+    corpo = '<div class="np-wiz-titulo">Validade do vasilhame vazio</div>' + (anos.length
+      ? '<div class="np-wiz-grade">' + anos.map(a => `<button type="button" class="btn-acao" onclick="rippleBtnAcao(event);npWizEscolher('ano',${a.ano})">
+            <span style="font-size:.7rem">Validade</span>
+            <span style="font-size:1.4rem;font-weight:800;line-height:1">${a.ano}</span>
+            <span class="np-wiz-disp-grande"><b>${a.disp}</b> disponíveis</span>
+          </button>`).join('') + '</div>'
+      : '<div class="picker-empty">Nenhum vasilhame vazio disponível neste tamanho</div>');
+  } else if (passo === 'vasilhame') {
+    corpo = '<div class="np-wiz-titulo">Tipo da venda</div><div class="np-wiz-grade">' +
+      ['troca', 'venda', 'comodato'].map(v => `<button type="button" class="btn-acao" onclick="rippleBtnAcao(event);npWizEscolher('vasilhame','${v}')">
+          <span style="font-size:.8rem;font-weight:700;text-align:center">${NP_VASILHAME_LABEL[v]}</span>
+          ${v === 'venda' ? `<span style="font-size:.7rem;opacity:.8">+ ${fmtMoeda(precoVasilhameAvulso || 0)} do vasilhame</span>` : ''}
+        </button>`).join('') + '</div>';
+  } else {
+    const disp = npWizDisponivelEscolha(w);
+    const rotulo = w.modo === 'editar' ? 'Salvar alterações' : 'Adicionar ao pedido';
+    corpo = `<div class="np-wiz-titulo">Quantidade</div>
+      <div class="np-wiz-qtd">
+        <button type="button" onclick="npWizQtd(-1)">−</button>
+        <input type="number" id="np-wiz-qtd-input" inputmode="numeric" min="1" max="${Math.max(1, disp)}" value="${w.qtd}" oninput="npWizQtdDigitada(this.value)" onchange="npWizQtdFim(this)" onfocus="this.select()">
+        <button type="button" onclick="npWizQtd(1)">+</button>
+      </div>
+      <div id="np-wiz-legenda">${npWizLegendaHTML(w)}</div>
+      ${(w.modo === 'editar' && w.kind === 'cheio' && w.tipo === 'agua') ? `<div style="text-align:center;margin-bottom:8px"><button type="button" class="np-wiz-link" onclick="npWizTrocarLote()">Trocar lote</button></div>` : ''}
+      <button type="button" class="btn btn-primary btn-block" onclick="npWizConfirmar()">${rotulo}</button>`;
+  }
+
+  el.innerHTML = `<div class="np-wiz-topo"><span>${npWizMigalhas(w)}</span>
+      <span><button type="button" class="np-wiz-link" onclick="npWizVoltar()">← Voltar</button><button type="button" class="np-wiz-link" onclick="npWizFechar()">Cancelar</button></span></div>` + corpo;
+  el.style.display = 'block';
+}
+
+function npWizEscolher(campo, valor) {
+  const w = _npW;
+  if (!w) return;
+  if (campo === 'marca') {
+    w.marcaId = valor;
+    if (w.modo === 'cheio') w.preco = npWizPrecoTabela(w);
+  } else if (campo === 'lote') w.loteId = valor;
+  else if (campo === 'tamanho') w.tamanho = parseInt(valor, 10);
+  else if (campo === 'ano') { w.ano = parseInt(valor, 10); w.qtd = 1; w.preco = npWizPrecoTabela(w); }
+  else if (campo === 'vasilhame') { w.vasilhame = valor; w.qtd = 1; }
+  npWizRender();
+}
+
+function npWizVoltar() {
+  const w = _npW;
+  if (!w) return;
+  if (w.modo === 'editar') { npWizFechar(); return; }
+  const passo = npWizPasso(w);
+  if (w.modo === 'vazio') {
+    if (passo === 'qtd') { if (w.tipo === 'agua') w.ano = null; else w.marcaId = null; }
+    else if (passo === 'ano') w.tamanho = null;
+    else { npWizFechar(); return; }
+  } else if (passo === 'qtd') w.vasilhame = null;
+  else if (passo === 'vasilhame') { if (w.tipo === 'agua') w.loteId = null; else w.marcaId = null; }
+  else if (passo === 'lote') w.marcaId = null;
+  else { npWizFechar(); return; }
+  npWizRender();
+}
+
+// atualiza só os números (o campo de valor não pode ser refeito, senão perde o foco)
+function npWizAtualizarLegenda() {
+  const w = _npW;
+  const sub = document.getElementById('np-wiz-sub');
+  const disp = document.getElementById('np-wiz-disp');
+  if (!w || !sub) return;
+  sub.textContent = fmtMoeda(npWizUnit(w) * (w.qtd || 0));
+  if (disp) disp.textContent = npWizDisponivelEscolha(w);
+}
+
+function npWizQtd(delta) {
+  const w = _npW;
+  if (!w) return;
+  const max = Math.max(1, npWizDisponivelEscolha(w));
+  w.qtd = Math.min(max, Math.max(1, (w.qtd || 1) + delta));
+  npWizRender();
+}
+
+// digitando no campo do meio: atualiza a legenda sem refazer a tela (não perde o foco)
+function npWizQtdDigitada(v) {
+  const w = _npW;
+  if (!w) return;
+  const n = parseInt(v, 10);
+  w.qtd = isNaN(n) ? 0 : n;
+  npWizAtualizarLegenda();
+}
+function npWizQtdFim(input) {
+  const w = _npW;
+  if (!w) return;
+  const max = Math.max(1, npWizDisponivelEscolha(w));
+  let n = parseInt(input.value, 10);
+  if (isNaN(n) || n < 1) n = 1;
+  if (n > max) { n = max; toast(`Só há ${max} disponível`, true); }
+  w.qtd = n;
+  input.value = n;
+  npWizAtualizarLegenda();
+}
+
+function npWizPrecoDigitado(v) {
+  const w = _npW;
+  if (!w) return;
+  w.preco = parseFloat(v) || 0;
+  npWizAtualizarLegenda();
+}
+function npWizTrocarLote() { if (_npW) { _npW.loteId = null; npWizRender(); } }
+
+function npWizConfirmar() {
+  const w = _npW;
+  if (!w || npWizPasso(w) !== 'qtd') return;
+  const input = document.getElementById('np-wiz-qtd-input');
+  if (input) npWizQtdFim(input);
+  const disp = npWizDisponivelEscolha(w);
+  if (w.qtd < 1 || w.qtd > disp) { toast(`Quantidade inválida (disponível: ${disp})`, true); return; }
+  const vazio = w.modo === 'vazio' || (w.modo === 'editar' && w.kind === 'vazio');
+  if (vazio && !(w.preco > 0)) { toast('Informe o preço do vasilhame vazio', true); return; }
+  if (!vazio && !(w.preco > 0)) { toast('Informe um preço unitário válido', true); return; }
+
+  if (w.modo === 'cheio') {
+    const idx = adicionarItemPedido(w.tipo, w.tamanho);
+    const row = document.querySelector(`.pedido-item-row[data-idx="${idx}"]`);
+    row.querySelector('.item-marca').value = w.marcaId;
+    onMarcaChangeItemPedido(idx);
+    if (w.tipo === 'agua') row.querySelector('.item-lote').value = w.loteId;
+    row.querySelector('.item-vasilhame').value = w.vasilhame;
+    onVasilhameChangeItemPedido(idx);
+    row.querySelector('.item-qtd').value = w.qtd;
+    row.querySelector('.item-preco').value = Number(w.preco).toFixed(2);
+    atualizarItemPedido(idx);
+  } else if (w.modo === 'vazio') {
+    const idx = adicionarItemVazioNP(w.tipo);
+    const row = document.querySelector(`.pedido-item-vazio-row[data-idx="${idx}"]`);
+    if (w.tipo === 'agua') {
+      row.querySelector('.vazio-tamanho').value = w.tamanho;
+      onTamanhoVazioNPChange(idx);
+      row.querySelector('.vazio-ano').value = w.ano;
+    } else {
+      row.querySelector('.vazio-gas-marca').value = w.marcaId;
+    }
+    row.querySelector('.vazio-qtd').value = w.qtd;
+    row.querySelector('.vazio-preco').value = Number(w.preco).toFixed(2);
+    recalcularTotalPedido();
+  } else if (w.kind === 'vazio') {
+    const row = document.querySelector(`.pedido-item-vazio-row[data-idx="${w.idx}"]`);
+    if (row) {
+      row.querySelector('.vazio-qtd').value = w.qtd;
+      row.querySelector('.vazio-preco').value = Number(w.preco).toFixed(2);
+    }
+    recalcularTotalPedido();
+  } else {
+    const row = document.querySelector(`.pedido-item-row[data-idx="${w.idx}"]`);
+    if (row) {
+      if (w.tipo === 'agua') row.querySelector('.item-lote').value = w.loteId;
+      row.querySelector('.item-qtd').value = w.qtd;
+      row.querySelector('.item-preco').value = Number(w.preco).toFixed(2);
+      atualizarItemPedido(w.idx);
+    }
+  }
+  npWizFechar();
+  npProximoLoteFaltando();
+}
+
+// Depois de "repetir último pedido": abre, um por vez, a escolha do lote dos itens que ainda não têm.
+function npProximoLoteFaltando() {
+  const row = [...document.querySelectorAll('.pedido-item-row')].find(r => {
+    const x = lerItemRow(r);
+    const m = allMarcas.find(mm => mm.id === x.marcaId);
+    return m && m.tipo === 'agua' && !x.loteId;
+  });
+  if (row) npWizEditar('cheio', parseInt(row.dataset.idx, 10));
+}
+
+// Itens do pedido como dados simples (usado na lista editável e no resumo final).
+function npListarItens() {
+  const tipoLabel = { troca: 'Troca', venda: 'Venda do vasilhame', comodato: 'Comodato' };
+  const itens = [];
+  document.querySelectorAll('.pedido-item-row').forEach(row => {
+    const idx = row.dataset.idx;
+    const r = lerItemRow(row);
+    const marca = allMarcas.find(m => m.id === r.marcaId);
+    const it = { kind: 'cheio', idx, aviso: '', semLote: false };
+    if (!marca) { it.titulo = 'Item incompleto'; it.sub = 'remova e adicione de novo'; }
+    else {
+      const lote = allLotes.find(l => l.id === r.loteId);
+      it.titulo = `${r.quantidade}× ${nomeMarcaComTamanho(marca)}`;
+      it.sub = `${tipoLabel[r.tipoVasilhame] || r.tipoVasilhame}${lote ? ' · Val. ' + lote.ano_validade : ''} · ${fmtMoeda((r.precoUnitario + r.precoVasilhame) * r.quantidade)}`;
+      if (marca.tipo === 'agua' && !r.loteId) { it.aviso = ' <span class="text-red">· escolha o lote</span>'; it.semLote = true; }
+      if (r.precoUnitario <= 0) it.aviso += ' <span class="text-red">· informe o preço</span>';
+    }
+    itens.push(it);
+  });
+  document.querySelectorAll('.pedido-item-vazio-row').forEach(row => {
+    const idx = row.dataset.idx;
+    const tipo = row.dataset.tipoVazio || 'agua';
+    const q = parseInt(row.querySelector('.vazio-qtd').value || 0, 10) || 0;
+    const preco = parseFloat(row.querySelector('.vazio-preco').value || 0) || 0;
+    let titulo, detalhe;
+    if (tipo === 'gas') {
+      const g = allEstoqueGas.find(x => x.marca_id === row.querySelector('.vazio-gas-marca').value);
+      titulo = `${q}× Botijão vazio${g && g.marcas ? ' ' + escapeHtml(g.marcas.nome) : ''}`; detalhe = 'Vasilhame vazio (gás)';
+    } else {
+      titulo = `${q}× Vasilhame vazio ${row.querySelector('.vazio-tamanho').value}L`; detalhe = `Vasilhame vazio · Val. ${row.querySelector('.vazio-ano').value}`;
+    }
+    itens.push({ kind: 'vazio', idx, titulo, sub: `${detalhe} · ${fmtMoeda(preco * q)}`, aviso: preco <= 0 ? ' <span class="text-red">· informe o preço</span>' : '', semLote: false });
+  });
+  return itens;
+}
+
+// Lista compacta dos itens (as linhas de dados ficam sempre escondidas;
+// o ✎ abre o editor em cards). Também decide o que aparece em cada etapa.
+function renderResumoNP() {
+  const el = document.getElementById('np-resumo');
+  if (!el) return;
+  const itens = npListarItens();
+  el.innerHTML = itens.map(it => {
+    const remover = it.kind === 'vazio' ? `removerItemVazioNP(${it.idx})` : `removerItemPedido(${it.idx})`;
+    const botaoLote = it.semLote ? `<button type="button" class="np-ir-destaque" onclick="npWizEditar('cheio',${it.idx})">Escolher lote</button>` : '';
+    return `<div class="np-item-resumo"><div class="np-ir-info"><div><strong>${it.titulo}</strong></div><div class="np-ir-sub">${it.sub}${it.aviso}</div></div>
+      ${botaoLote}<button type="button" title="Alterar" onclick="npWizEditar('${it.kind}',${it.idx})">✎</button>
+      <button type="button" title="Remover" onclick="${remover}">✕</button></div>`;
+  }).join('');
+  const temItens = itens.length > 0;
+  const naEtapaItens = _npEtapa === 'itens';
+  const btnSeguir = document.getElementById('np-btn-seguir');
+  btnSeguir.style.display = (temItens && naEtapaItens && !_npW) ? 'block' : 'none';
+  btnSeguir.textContent = `Seguir para pagamento · ${fmtMoeda(lerTotalPedidoAtual())} →`;
+  const clienteId = document.getElementById('np-cliente-id').value;
+  const editando = !!document.getElementById('np-pedido-id').value;
+  document.getElementById('np-repetir').style.display = (clienteId && !temItens && !editando && !_npW) ? 'block' : 'none';
+}
+
+// ---- etapas do pedido: 'itens' (montar) -> 'pagamento' (pagamento, entregador, observação, resumo)
+let _npEtapa = 'itens';
+
+function npIrEtapa(etapa) {
+  _npEtapa = etapa;
+  document.getElementById('np-etapa-itens').style.display = etapa === 'itens' ? 'block' : 'none';
+  document.getElementById('np-final').style.display = etapa === 'pagamento' ? 'block' : 'none';
+  document.getElementById('np-etapa-resumo').style.display = etapa === 'resumo' ? 'block' : 'none';
+  if (etapa === 'resumo') npMontarResumoFinal();
+  npAtualizarCardsPagamento();
+  renderResumoNP();
+  const modal = document.querySelector('#modal-novo-pedido .modal');
+  if (modal) modal.scrollTo(0, 0);
+}
+
+const NP_FORMA_LABEL = { dinheiro: 'Dinheiro', pix: 'Pix', cartao_credito: 'Cartão de Crédito', multiplo: 'Múltiplas formas' };
+
+function npLerParcelas() {
+  const fmKey = { dinheiro: 'dinheiro', pix: 'pix', cartao: 'cartao_credito' };
+  return ['dinheiro', 'pix', 'cartao'].reduce((acc, f) => {
+    if (document.getElementById(`np-mul-chk-${f}`).checked) {
+      const valor = roundMoeda(parseFloat(document.getElementById(`np-mul-val-${f}`).value || 0));
+      if (valor > 0) acc.push({ forma: fmKey[f], valor });
+    }
+    return acc;
+  }, []);
+}
+
+function npValidarPagamento() {
+  const forma = document.getElementById('np-forma-pagamento').value;
+  if (!forma) return 'Selecione a forma de pagamento';
+  if (forma === 'multiplo') {
+    const parcelas = npLerParcelas();
+    if (parcelas.length < 2) return 'Selecione pelo menos duas formas para o pagamento múltiplo';
+    const soma = roundMoeda(parcelas.reduce((s, p) => s + p.valor, 0));
+    const total = lerTotalPedidoAtual();
+    if (Math.abs(soma - total) > 0.01) return `A soma das formas (${fmtMoeda(soma)}) deve ser igual ao total do pedido (${fmtMoeda(total)})`;
+  }
+  return null;
+}
+
+function npIrParaResumo() {
+  const erro = npValidarPagamento();
+  if (erro) { toast(erro, true); return; }
+  npIrEtapa('resumo');
+}
+
+function npMontarResumoFinal() {
+  const cid = document.getElementById('np-cliente-id').value;
+  const c = allClientes.find(x => x.id === cid);
+  const linhas = npListarItens().map(it => `<div style="margin-bottom:6px"><strong>${it.titulo}</strong><div class="np-ir-sub">${it.sub}</div></div>`).join('');
+  const forma = document.getElementById('np-forma-pagamento').value;
+  let formaTxt = NP_FORMA_LABEL[forma] || '—';
+  if (forma === 'multiplo') {
+    formaTxt += ': ' + npLerParcelas().map(p => `${NP_FORMA_LABEL[p.forma]} ${fmtMoeda(p.valor)}`).join(' + ');
+  }
+  const entId = document.getElementById('np-entregador').value;
+  const ent = entId ? allEntregadores.find(e => e.id === entId) : null;
+  const obs = document.getElementById('np-observacao').value.trim();
+  const linha = (rotulo, valor) => `<div style="margin-top:8px"><div class="np-ir-sub">${rotulo}</div><div><strong>${valor}</strong></div></div>`;
+  document.getElementById('np-resumo-final').innerHTML =
+    `<div class="np-ir-sub" style="margin-bottom:8px">Cliente: <strong>${escapeHtml(c ? c.nome : '—')}</strong></div>${linhas}` +
+    linha('Forma de pagamento', escapeHtml(formaTxt)) +
+    (ent ? linha('Entregador', escapeHtml(ent.nome)) : '') +
+    (obs ? linha('Observação', escapeHtml(obs).replace(/\n/g, '<br>')) : '');
+  document.getElementById('np-total').textContent = fmtMoeda(lerTotalPedidoAtual());
+}
+
+// Confere os itens antes de liberar o pagamento (mesmas regras do salvar).
+function npValidarItens() {
+  for (const row of document.querySelectorAll('.pedido-item-row')) {
+    const idx = parseInt(row.dataset.idx, 10);
+    const r = lerItemRow(row);
+    const marca = allMarcas.find(m => m.id === r.marcaId);
+    if (!marca) return { msg: 'Há um item incompleto. Remova e adicione de novo.' };
+    if (marca.tipo === 'agua' && !r.loteId) return { msg: `Escolha o lote de ${marca.nome}`, faltaLote: true };
+    if (!(r.quantidade > 0)) return { msg: `Informe a quantidade de ${marca.nome}` };
+    if (!(r.precoUnitario > 0)) return { msg: `Informe um preço unitário válido para ${marca.nome}` };
+    const disp = disponivelParaItem(marca, r.loteId, idx);
+    if (r.quantidade > disp) return { msg: `Estoque insuficiente para ${marca.nome} (só há ${disp} disponível)` };
+  }
+  for (const row of document.querySelectorAll('.pedido-item-vazio-row')) {
+    const idx = parseInt(row.dataset.idx, 10);
+    const tipo = row.dataset.tipoVazio || 'agua';
+    const q = parseInt(row.querySelector('.vazio-qtd').value || 0, 10) || 0;
+    const preco = parseFloat(row.querySelector('.vazio-preco').value || 0) || 0;
+    if (q <= 0) return { msg: 'Informe a quantidade do vasilhame vazio' };
+    if (preco <= 0) return { msg: 'Informe o preço do vasilhame vazio' };
+    const disp = tipo === 'gas'
+      ? npDispVazioGas(row.querySelector('.vazio-gas-marca').value, idx)
+      : npDispVazioAgua(parseInt(row.querySelector('.vazio-tamanho').value, 10), parseInt(row.querySelector('.vazio-ano').value || 0, 10), idx);
+    if (q > disp) return { msg: `Estoque insuficiente de vasilhame vazio (só há ${disp} disponível)` };
+  }
+  return null;
+}
+
+function npSeguirParaPagamento() {
+  if (!document.getElementById('np-cliente-id').value) { toast('Selecione um cliente', true); return; }
+  if (!document.querySelector('.pedido-item-row, .pedido-item-vazio-row')) { toast('Adicione pelo menos um item', true); return; }
+  const erro = npValidarItens();
+  if (erro) { toast(erro.msg, true); if (erro.faltaLote) npProximoLoteFaltando(); return; }
+  npIrEtapa('pagamento');
+}
+
+// Repete os itens do último pedido (não cancelado) do cliente. Preço = o de
+// tabela de hoje com o desconto do cliente; o lote fica em branco de
+// propósito e é pedido em cards, um item por vez.
+async function npRepetirUltimo() {
+  const clienteId = document.getElementById('np-cliente-id').value;
+  if (!clienteId) { toast('Selecione o cliente primeiro', true); return; }
+  const { data: ultimo, error } = await sb.from('pedidos').select('id, numero').eq('cliente_id', clienteId).neq('status', 'cancelado').order('numero', { ascending: false }).limit(1);
+  if (error) { toastErro('buscar último pedido', error); return; }
+  if (!ultimo || !ultimo.length) { toast('Este cliente ainda não tem pedido anterior', true); return; }
+  const { data: itens, error: errItens } = await sb.from('itens_pedido').select('*').eq('pedido_id', ultimo[0].id);
+  if (errItens) { toastErro('buscar itens do último pedido', errItens); return; }
+  npWizFechar();
+  let pulados = 0;
+  (itens || []).forEach(it => {
+    if (it.tipo_vasilhame === 'vazio_avulso' || it.tipo_vasilhame === 'vazio_gas_avulso') {
+      const temEstoque = it.tipo_vasilhame === 'vazio_gas_avulso'
+        ? allEstoqueGas.some(g => g.marca_id === it.marca_id && g.qtd_vazios > 0)
+        : allEstoqueVazios.some(v => v.tamanho_litros === it.tamanho_litros_vazio && v.ano_validade === it.ano_validade_vazio && v.quantidade > 0);
+      if (!temEstoque) { pulados++; return; }
+      const idx = pedidoItemVazioSeq++;
+      document.getElementById('np-vazios-container').insertAdjacentHTML('beforeend', itemPedidoVazioRowHTML(idx));
+      preencherItemVazioRow(idx, it);
+      return;
+    }
+    const marca = allMarcas.find(m => m.id === it.marca_id);
+    if (!marca || !marca.ativo) { pulados++; return; }
+    const idx = adicionarItemPedido(marca.tipo, marca.tipo === 'agua' ? marca.tamanho_litros : null);
+    const row = document.querySelector(`.pedido-item-row[data-idx="${idx}"]`);
+    row.querySelector('.item-marca').value = marca.id;
+    onMarcaChangeItemPedido(idx);
+    row.querySelector('.item-vasilhame').value = it.tipo_vasilhame;
+    onVasilhameChangeItemPedido(idx);
+    row.querySelector('.item-qtd').value = it.quantidade;
+    atualizarItemPedido(idx);
+  });
+  recalcularTotalPedido();
+  toast(`Itens do pedido #${ultimo[0].numero} carregados. ${pulados ? pulados + ' item(ns) sem estoque ou marca inativa ficaram de fora. ' : ''}Escolha o lote de cada item de água.`);
+  npProximoLoteFaltando();
+}
+
+// Forma de pagamento em cards (o <select> escondido continua guardando o valor)
+function npEscolherPagamento(forma) {
+  document.getElementById('np-forma-pagamento').value = forma;
+  onFormaPagamentoChangeNP();
+}
+function npAtualizarCardsPagamento() {
+  const v = document.getElementById('np-forma-pagamento').value;
+  document.querySelectorAll('#np-pagto-cards [data-forma]').forEach(b => b.classList.toggle('active', b.dataset.forma === v));
+  const btn = document.getElementById('np-btn-resumo');
+  if (btn) btn.style.display = (v && _npEtapa === 'pagamento') ? 'block' : 'none';
 }
 
 // ============================================================
@@ -3899,6 +4674,7 @@ function adicionarItemVazioNP(tipo) {
   const idx = pedidoItemVazioSeq++;
   document.getElementById('np-vazios-container').insertAdjacentHTML('beforeend', itemPedidoVazioRowHTML(idx, tipo));
   recalcularTotalPedido();
+  return idx;
 }
 
 function onTipoVazioNPChange(idx, tipo) {
@@ -3973,8 +4749,9 @@ function onMarcaChangeItemPedido(idx) {
       .map(l => ({ ...l, disponivelLiquido: l.qtd_cheios - (reservasLotePendentes[l.id] || 0) }))
       .filter(l => l.disponivelLiquido > 0)
       .sort((a, b) => a.ano_validade - b.ano_validade);
+    // sem lote pré-selecionado: quem cria o pedido precisa escolher de propósito
     loteSel.innerHTML = lotes.length
-      ? lotes.map(l => `<option value="${l.id}">Val. ${l.ano_validade} · ${l.disponivelLiquido} disponível</option>`).join('')
+      ? '<option value="">Selecione o lote...</option>' + lotes.map(l => `<option value="${l.id}">Val. ${l.ano_validade} · ${l.disponivelLiquido} disponível</option>`).join('')
       : '<option value="">Nenhum lote com estoque</option>';
     loteWrap.style.display = 'block';
   } else {
@@ -4052,6 +4829,7 @@ function recalcularTotalPedido() {
   const total = lerTotalPedidoAtual();
   document.getElementById('np-total').textContent = fmtMoeda(total);
   if (document.getElementById('np-forma-pagamento').value === 'multiplo') atualizarMultiploRestante();
+  renderResumoNP();
 }
 
 function lerTotalPedidoAtual() {
@@ -4073,6 +4851,7 @@ function onFormaPagamentoChangeNP() {
   const forma = document.getElementById('np-forma-pagamento').value;
   document.getElementById('np-multiplo-container').style.display = forma === 'multiplo' ? 'block' : 'none';
   if (forma === 'multiplo') atualizarMultiploRestante();
+  npAtualizarCardsPagamento();
 }
 
 function onMultiploCheckChange() {
@@ -4129,7 +4908,8 @@ async function _abrirNovoPedido() {
   document.getElementById('np-cliente-picker').innerHTML = '';
   document.getElementById('np-itens-container').innerHTML = '';
   document.getElementById('np-vazios-container').innerHTML = '';
-  document.getElementById('np-forma-pagamento').value = 'dinheiro';
+  document.getElementById('np-forma-pagamento').value = '';
+  npAtualizarCardsPagamento();
   document.getElementById('np-multiplo-container').style.display = 'none';
   ['dinheiro', 'pix', 'cartao'].forEach(f => {
     document.getElementById(`np-mul-chk-${f}`).checked = false;
@@ -4142,6 +4922,8 @@ async function _abrirNovoPedido() {
   pedidoItemSeq = 0;
   pedidoItemVazioSeq = 0;
   fecharTipoSeletorNP();
+  npWizFechar();
+  npIrEtapa('itens');
 
   await Promise.all([loadEstoque(), loadClientes(), loadReservasPendentes()]);
 
@@ -4195,6 +4977,8 @@ async function abrirEditarPedido(id) {
   pedidoItemSeq = 0;
   pedidoItemVazioSeq = 0;
   fecharTipoSeletorNP();
+  npWizFechar();
+  npIrEtapa('itens');
 
   await Promise.all([loadEstoque(), loadClientes(), loadReservasPendentes(id)]);
 
@@ -4327,6 +5111,7 @@ async function _salvarPedido() {
     itensVazio.reduce((s, it) => s + it.preco_unitario * it.quantidade, 0)
   );
   const forma_pagamento = document.getElementById('np-forma-pagamento').value;
+  if (!forma_pagamento) { toast('Selecione a forma de pagamento', true); return; }
   const entregador_id = document.getElementById('np-entregador').value || null;
   let observacao = document.getElementById('np-observacao').value.trim();
 
@@ -4588,26 +5373,55 @@ async function loadPedidosLegado() {
 // duas (ex: pedidos de hoje com pagamento pendente).
 function filterPedidos(tipo, opcoes = {}) {
   if (tipo === 'hoje' || tipo === 'todos') {
+    // escolher Hoje/Todos desfaz o período personalizado (o do relatório do caixa continua valendo)
+    if (pedidosPeriodoPersonalizado) limparFiltroPeriodoPedidos();
     currentPedidoFilter = tipo;
-    document.getElementById('tab-pedidos-hoje').classList.toggle('active', tipo === 'hoje');
-    document.getElementById('tab-pedidos-todos').classList.toggle('active', tipo === 'todos');
+    atualizarBotoesEscopoPedidos();
     // "Todos" traz o histórico (últimos 30 dias + pendentes) na primeira vez
     if (tipo === 'todos' && !opcoes.semCarregar && !pedidosJanelaDesde) carregarHistoricoPedidos(DIAS_JANELA_PEDIDOS);
   } else {
     // clicar de novo no chip já ativo desliga o filtro de status
     currentPedidoStatusFilter = currentPedidoStatusFilter === tipo ? null : tipo;
-    ['pendente', 'pagamento_pendente', 'pagos', 'entregue', 'cancelada'].forEach(t =>
-      document.getElementById('tab-pedidos-' + t).classList.toggle('active', t === currentPedidoStatusFilter)
-    );
+    atualizarChipsPedidos();
   }
   renderPedidosList();
 }
 
+// ---- situação do pedido: pagamento vem antes da entrega
+// aguardando_pagamento: nada pago e não entregue | a_entregar: pago, falta entregar
+// a_receber: já entregue mas não pago (fiado)   | concluido: pago e entregue
+const PEDIDO_SIT_META = {
+  aguardando_pagamento: { cor: '#f97316', rotulo: 'Aguardando pagamento', acao: 'pagamento' },
+  a_entregar:           { cor: 'var(--yellow)', rotulo: 'Pago · a entregar', acao: 'entrega' },
+  a_receber:            { cor: 'var(--red)', rotulo: 'Entregue · a receber', acao: 'pagamento' },
+  concluido:            { cor: 'var(--green)', rotulo: 'Concluído', acao: null },
+  cancelada:            { cor: 'var(--muted)', rotulo: 'Cancelado', acao: null },
+};
+const PEDIDO_CHIPS = ['aguardando_pagamento', 'a_entregar', 'a_receber', 'concluido', 'cancelada'];
+const PEDIDO_CHIP_ROTULO = { aguardando_pagamento: 'Aguard. pagto', a_entregar: 'A entregar', a_receber: 'A receber', concluido: 'Concluídos', cancelada: 'Cancelados' };
+// os atalhos antigos (painel, caixa) continuam valendo: cada um vira uma união de situações
+const PEDIDO_FILTRO_SITUACOES = {
+  aguardando_pagamento: ['aguardando_pagamento'], a_entregar: ['a_entregar'], a_receber: ['a_receber'], concluido: ['concluido'], cancelada: ['cancelada'],
+  pendente: ['aguardando_pagamento', 'a_entregar'], pagamento_pendente: ['aguardando_pagamento', 'a_receber'],
+  pagos: ['a_entregar', 'concluido'], entregue: ['a_receber', 'concluido'],
+};
+
+function pedidoSituacao(p) {
+  if (p.status === 'cancelado' || p.status_entrega === 'cancelada') return 'cancelada';
+  const pago = (pagamentosPorPedido[p.id] || 0) >= p.total;
+  const entregue = p.status_entrega === 'entregue';
+  if (entregue) return pago ? 'concluido' : 'a_receber';
+  return pago ? 'a_entregar' : 'aguardando_pagamento';
+}
+
+function atualizarChipsPedidos() {
+  const ativos = PEDIDO_FILTRO_SITUACOES[currentPedidoStatusFilter] || [];
+  PEDIDO_CHIPS.forEach(t => document.getElementById('tab-pedidos-' + t).classList.toggle('active', ativos.includes(t)));
+}
+
 function resetPedidosFiltroStatus() {
   currentPedidoStatusFilter = null;
-  ['pendente', 'pagamento_pendente', 'pagos', 'entregue', 'cancelada'].forEach(t =>
-    document.getElementById('tab-pedidos-' + t).classList.remove('active')
-  );
+  atualizarChipsPedidos();
 }
 
 // Filtro por período (data do pedido), usado pelo relatório do caixa pra
@@ -4622,7 +5436,58 @@ function aplicarFiltroPeriodoPedidos(inicio, fim, label) {
   carregarPedidosPeriodo(inicio, fim).then(() => renderPedidosList());
 }
 
+// Período escolhido pelo botão "Período" (diferente do vindo do relatório do caixa)
+let pedidosPeriodoPersonalizado = false;
+
+function dataParaInput(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function atualizarBotoesEscopoPedidos() {
+  document.getElementById('tab-pedidos-hoje').classList.toggle('active', !pedidosPeriodoPersonalizado && currentPedidoFilter === 'hoje');
+  document.getElementById('tab-pedidos-todos').classList.toggle('active', !pedidosPeriodoPersonalizado && currentPedidoFilter === 'todos');
+  document.getElementById('tab-pedidos-periodo').classList.toggle('active', pedidosPeriodoPersonalizado);
+}
+
+function abrirPeriodoPedidos() {
+  const hoje = new Date();
+  if (!document.getElementById('pp-inicio').value) document.getElementById('pp-inicio').value = dataParaInput(hoje);
+  if (!document.getElementById('pp-fim').value) document.getElementById('pp-fim').value = dataParaInput(hoje);
+  openModal('modal-periodo-pedidos');
+}
+
+function periodoPedidosAtalho(tipo) {
+  const hoje = inicioDoDia();
+  let ini = new Date(hoje), fim = new Date(hoje);
+  if (tipo === 'ontem') { ini.setDate(ini.getDate() - 1); fim = new Date(ini); }
+  else if (tipo === '7dias') { ini.setDate(ini.getDate() - 6); }
+  else if (tipo === 'semana') { ini.setDate(ini.getDate() - (hoje.getDay() === 0 ? 6 : hoje.getDay() - 1)); }
+  else if (tipo === 'mes') { ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1); }
+  else if (tipo === 'mesPassado') { ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0); }
+  document.getElementById('pp-inicio').value = dataParaInput(ini);
+  document.getElementById('pp-fim').value = dataParaInput(fim);
+}
+
+function aplicarPeriodoPersonalizadoPedidos() {
+  const vi = document.getElementById('pp-inicio').value, vf = document.getElementById('pp-fim').value;
+  if (!vi || !vf) { toast('Escolha a data inicial e a final.', true); return; }
+  const [ai, mi, di] = vi.split('-').map(Number), [af, mf, df] = vf.split('-').map(Number);
+  let ini = new Date(ai, mi - 1, di, 0, 0, 0, 0), fim = new Date(af, mf - 1, df, 23, 59, 59, 999);
+  if (fim < ini) { toast('A data final não pode ser antes da inicial.', true); return; }
+  const fmt = d => d.toLocaleDateString('pt-BR');
+  const label = vi === vf ? `Pedidos do dia ${fmt(ini)}` : `Pedidos de ${fmt(ini)} a ${fmt(fim)}`;
+  closeModal('modal-periodo-pedidos');
+  aplicarFiltroPeriodoPedidos(ini.toISOString(), fim.toISOString(), label);
+  currentPedidoFilter = 'todos'; // o período manda; "Hoje" cortaria o que o usuário pediu
+  pedidosPeriodoPersonalizado = true;
+  atualizarBotoesEscopoPedidos();
+  renderPedidosList();
+}
+
 function limparFiltroPeriodoPedidos() {
+  const eraPersonalizado = pedidosPeriodoPersonalizado;
+  pedidosPeriodoPersonalizado = false;
+  if (eraPersonalizado) { currentPedidoFilter = 'hoje'; atualizarBotoesEscopoPedidos(); }
   pedidosFiltroPeriodo = null;
   document.getElementById('pedidos-filtro-periodo').style.display = 'none';
   renderPedidosList();
@@ -4677,6 +5542,7 @@ function badgeStatusEntrega(status) {
 
 function renderPedidosList() {
   const el = document.getElementById('pedidos-list');
+  el.classList.remove('loading'); // o estado "carregando" centraliza e estreita os cards
   let lista;
   if (currentPedidoFilter === 'hoje') {
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -4684,13 +5550,6 @@ function renderPedidosList() {
     lista = allPedidos.filter(p => { const t = new Date(p.data).getTime(); return t >= hoje.getTime() && t < amanha.getTime(); });
   } else {
     lista = allPedidos;
-  }
-  if (currentPedidoStatusFilter === 'pagamento_pendente') {
-    lista = lista.filter(p => p.status !== 'cancelado' && (pagamentosPorPedido[p.id] || 0) < p.total);
-  } else if (currentPedidoStatusFilter === 'pagos') {
-    lista = lista.filter(p => p.status !== 'cancelado' && (pagamentosPorPedido[p.id] || 0) >= p.total);
-  } else if (currentPedidoStatusFilter) {
-    lista = lista.filter(p => p.status_entrega === currentPedidoStatusFilter);
   }
   if (pedidosFiltroPeriodo) {
     const ini = new Date(pedidosFiltroPeriodo.inicio).getTime();
@@ -4703,13 +5562,40 @@ function renderPedidosList() {
       (p.clientes?.nome || '').toLowerCase().includes(termoBusca) || String(p.numero).includes(termoBusca)
     );
   }
+  // contadores dos filtros: contam o que sobra do período/busca, antes de aplicar o filtro de situação
+  const contagem = {};
+  lista.forEach(p => { const sit = pedidoSituacao(p); contagem[sit] = (contagem[sit] || 0) + 1; });
+  PEDIDO_CHIPS.forEach(t => {
+    const chip = document.getElementById('tab-pedidos-' + t);
+    if (chip) chip.textContent = `${PEDIDO_CHIP_ROTULO[t]} (${contagem[t] || 0})`;
+  });
+  const sits = PEDIDO_FILTRO_SITUACOES[currentPedidoStatusFilter];
+  if (sits) lista = lista.filter(p => sits.includes(pedidoSituacao(p)));
+
+  const resumoEl = document.getElementById('pedidos-resumo');
+  if (resumoEl) {
+    const aReceber = roundMoeda(lista.filter(p => pedidoSituacao(p) !== 'cancelada')
+      .reduce((s, p) => s + Math.max(0, p.total - (pagamentosPorPedido[p.id] || 0)), 0));
+    resumoEl.innerHTML = `${lista.length} pedido${lista.length === 1 ? '' : 's'}${aReceber > 0 ? ` · a receber: <strong>${fmtMoeda(aReceber)}</strong>` : ''}`;
+  }
   if (!lista.length) { el.innerHTML = emptyStateHTML(SVG.pedido, 'Nenhum pedido encontrado') + rodapePedidosHTML(); return; }
+  const formaRotulo = { dinheiro: 'Dinheiro', pix: 'Pix', cartao_credito: 'Cartão de Crédito', misto: 'Dinheiro + Pix', multiplo: 'Múltiplas formas' };
   el.innerHTML = lista.map(p => {
     const itensResumo = (p.itens_pedido || [])
       .map(it => `${it.quantidade}x ${it.marcas ? nomeMarcaComTamanho(it.marcas) : '—'}`)
       .join(' · ');
+    const sit = pedidoSituacao(p);
+    const meta = PEDIDO_SIT_META[sit];
+    const pago = pagamentosPorPedido[p.id] || 0;
+    const parcial = sit !== 'cancelada' && pago > 0 && pago < p.total ? ` · pago ${fmtMoeda(pago)}` : '';
+    // Os dois atalhos podem aparecer juntos (pagamento antes da entrega, sem obrigar a ordem)
+    const abertoP = sit !== 'cancelada' && p.status !== 'cancelado';
+    const botao = [
+      abertoP && pago < p.total ? `<button class="btn btn-success btn-sm" onclick="event.stopPropagation();pedidoAcaoRapida('${p.id}','pagamento')">Pagar</button>` : '',
+      abertoP && p.status_entrega === 'pendente' ? `<button class="btn btn-success btn-sm" onclick="event.stopPropagation();pedidoAcaoRapida('${p.id}','entrega')">Entregue</button>` : '',
+    ].join('');
     return `
-    <div class="card" style="cursor:pointer" onclick="abrirPedidoDetalhe('${p.id}')">
+    <div class="card pedido-card" style="cursor:pointer;border-left-color:${meta.cor}" onclick="abrirPedidoDetalhe('${p.id}')">
       <div class="card-header">
         <div>
           <div class="card-title">#${p.numero} · ${p.clientes ? escapeHtml(p.clientes.nome) : '—'}</div>
@@ -4718,8 +5604,9 @@ function renderPedidosList() {
         <div class="item-value">${fmtMoeda(p.total)}</div>
       </div>
       ${itensResumo ? `<div class="card-sub" style="margin-top:6px">${itensResumo}</div>` : ''}
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-        ${badgePagamento(p.forma_pagamento)} ${badgeStatusPagamento(p)} ${badgeStatusEntrega(p.status_entrega)}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
+        <div><span class="pedido-sit" style="color:${meta.cor}">● ${meta.rotulo}</span><span class="card-sub">${parcial} · ${formaRotulo[p.forma_pagamento] || p.forma_pagamento}</span></div>
+        ${botao ? `<div style="display:flex;gap:6px;flex-shrink:0">${botao}</div>` : ''}
       </div>
     </div>
   `;
@@ -4729,15 +5616,17 @@ function renderPedidosList() {
 // ============================================================
 // PEDIDOS: DETALHE (pagamento, entrega, cancelamento)
 // ============================================================
-async function abrirPedidoDetalhe(id) {
+async function abrirPedidoDetalhe(id, painel) {
   const p = allPedidos.find(x => x.id === id);
   if (!p) return;
   currentPedidoDetalheId = id;
 
   document.getElementById('pd-titulo').textContent = `#${p.numero} · ${p.clientes ? p.clientes.nome : 'Pedido'}`;
+  const sitDet = PEDIDO_SIT_META[pedidoSituacao(p)];
   document.getElementById('pd-info').innerHTML = `
     <div class="card-sub">${fmtData(p.data)}</div>
-    <div style="margin-top:6px">${badgePagamento(p.forma_pagamento)} ${badgeStatusPagamento(p)} ${badgeStatusEntrega(p.status_entrega)}</div>
+    <div class="pedido-sit" style="margin-top:6px;color:${sitDet.cor}">● ${sitDet.rotulo}</div>
+    <div style="margin-top:6px">${badgePagamento(p.forma_pagamento)}</div>
     <div class="item-value" style="margin-top:8px">${fmtMoeda(p.total)}</div>
     ${p.criador ? `<div class="card-sub" style="margin-top:6px">Aberto por: ${escapeHtml(p.criador.nome)} (${escapeHtml(p.criador.role)})</div>` : ''}
     ${p.usuarios ? `<div class="card-sub" style="margin-top:6px">Entregador: ${escapeHtml(p.usuarios.nome)}</div>` : ''}
@@ -4804,18 +5693,19 @@ async function abrirPedidoDetalhe(id) {
           <div class="item-name">${badgePagamento(pg.forma)} ${fmtMoeda(pg.valor)}</div>
           <div class="item-detail">${fmtDataHora(pg.data)}${pg.caixa_sessoes?.status === 'fechado' ? ' · sessão de caixa já fechada' : ''}</div>
         </div>
-        ${isAdminLevel() ? `<button class="btn btn-outline btn-sm" style="color:var(--yellow);border-color:var(--yellow)" onclick="estornarPagamento('${pg.id}')">Estornar</button>` : ''}
       </div>
     `).join('')}
   ` : '';
 
   const pagamentoCard = document.getElementById('pd-pagamento-card');
   const conteudoEl = document.getElementById('pd-pagamento-conteudo');
+  let pendenteValor = 0;
+  pagamentoCard.style.display = 'none'; // o painel só abre pelo card "Confirmar pagamento"
   if (p.status !== 'cancelado') {
     const totalPago = roundMoeda((pagamentos || []).reduce((s, x) => s + parseFloat(x.valor), 0));
     const pendente = Math.max(0, roundMoeda(p.total - totalPago));
+    pendenteValor = pendente;
     if (pendente > 0) {
-      pagamentoCard.style.display = 'block';
       document.getElementById('pd-pagamento-info').textContent = `Pago até agora: ${fmtMoeda(totalPago)} · Pendente: ${fmtMoeda(pendente)}`;
 
       const parcelas = getParcelasEsperadas(p);
@@ -4831,35 +5721,84 @@ async function abrirPedidoDetalhe(id) {
         }).join('');
       } else {
         conteudoEl.innerHTML = `
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-            <select class="form-control" id="pd-pagamento-forma">
-              <option value="dinheiro">Dinheiro</option>
-              <option value="pix">Pix</option>
-              <option value="cartao_credito">Cartão de Crédito</option>
-            </select>
-            <input class="form-control" id="pd-pagamento-valor" type="number" step="0.01" value="${pendente.toFixed(2)}">
+          <div class="np-wiz-titulo" style="text-align:left">Forma de pagamento</div>
+          <div class="np-wiz-grade" id="pd-forma-cards">
+            <button type="button" class="btn-acao" data-forma="dinheiro" onclick="rippleBtnAcao(event);pdEscolherForma('dinheiro')"><span style="font-weight:700;font-size:.85rem">Dinheiro</span></button>
+            <button type="button" class="btn-acao" data-forma="pix" onclick="rippleBtnAcao(event);pdEscolherForma('pix')"><span style="font-weight:700;font-size:.85rem">Pix</span></button>
+            <button type="button" class="btn-acao" data-forma="cartao_credito" onclick="rippleBtnAcao(event);pdEscolherForma('cartao_credito')" style="grid-column:1 / -1"><span style="font-weight:700;font-size:.85rem">Cartão de Crédito</span></button>
           </div>
-          <button class="btn btn-success btn-block btn-sm" style="margin-top:8px" onclick="confirmarPagamentoPedido()">Confirmar Pagamento</button>
+          <select id="pd-pagamento-forma" style="display:none">
+            <option value="dinheiro">Dinheiro</option><option value="pix">Pix</option><option value="cartao_credito">Cartão de Crédito</option>
+          </select>
+          <div class="form-group" style="margin:12px 0 10px">
+            <label class="form-label">Valor recebido (R$)</label>
+            <input class="form-control" id="pd-pagamento-valor" type="number" step="0.01" inputmode="decimal" value="${pendente.toFixed(2)}">
+          </div>
+          <button class="btn btn-success btn-block" onclick="confirmarPagamentoPedido()">Confirmar pagamento</button>
         `;
         document.getElementById('pd-pagamento-forma').value = (p.forma_pagamento === 'misto' || p.forma_pagamento === 'multiplo') ? 'dinheiro' : p.forma_pagamento;
+        pdAtualizarFormaCards();
       }
-    } else {
-      pagamentoCard.style.display = 'none';
     }
-  } else {
-    pagamentoCard.style.display = 'none';
   }
 
-  document.getElementById('pd-btn-entregar').style.display = p.status_entrega === 'pendente' ? 'block' : 'none';
-  document.getElementById('pd-btn-cancelar').style.display = p.status !== 'cancelado' ? 'block' : 'none';
-  document.getElementById('pd-btn-estornar').style.display = (p.status_entrega === 'entregue' && isAdminLevel()) ? 'block' : 'none';
+  // Cards de ação (só os que fazem sentido para este pedido). Pagamento vem antes da entrega.
+  const cancelado = p.status === 'cancelado';
   // Só dá pra editar enquanto nada foi efetivado ainda: sem pagamento
   // confirmado e sem entrega — senão o total editado destoa do que já foi
   // pago/baixado no estoque.
-  document.getElementById('pd-btn-editar').style.display =
-    (p.status !== 'cancelado' && p.status_entrega === 'pendente' && (pagamentosPorPedido[p.id] || 0) === 0) ? 'block' : 'none';
+  const editavel = !cancelado && p.status_entrega === 'pendente' && (pagamentosPorPedido[p.id] || 0) === 0;
+  const ICO = {
+    pagamento: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+    entrega: '<rect x="1" y="6" width="14" height="10" rx="1"/><path d="M15 9h4l3 3v4h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+    imprimir: '<path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><rect x="7" y="14" width="10" height="7"/>',
+    editar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    cancelar: '<circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+    estornar_pag: '<rect x="2" y="3" width="20" height="10" rx="2"/><circle cx="12" cy="8" r="2"/><path d="M20 21v-1a3 3 0 0 0-3-3H5"/><polyline points="8 14 5 17 8 20"/>',
+    estornar_ent: '<rect x="1" y="3" width="13" height="9" rx="1"/><path d="M14 6h4l3 3v3h-7z"/><circle cx="6" cy="13.5" r="1.7"/><circle cx="17" cy="13.5" r="1.7"/><path d="M20 21v-1a3 3 0 0 0-3-3H5"/><polyline points="8 14 5 17 8 20"/>',
+  };
+  // Linha 1: o que fecha o pedido (pagamento, entrega, edição). Linha 2: imprimir, estornar, cancelar.
+  const acoes1 = [], acoes2 = [];
+  if (pendenteValor > 0) acoes1.push({ ico: 'pagamento', rot: 'Confirmar pagamento', fn: 'pdAbrirPainelPagamento()', cls: 'acao-verde' });
+  if (p.status_entrega === 'pendente') acoes1.push({ ico: 'entrega', rot: 'Confirmar entrega', fn: 'marcarPedidoEntregue()', cls: 'acao-verde' });
+  if (editavel) acoes1.push({ ico: 'editar', rot: 'Editar pedido', fn: 'abrirEditarPedido(currentPedidoDetalheId)', cls: '' });
+  if (!cancelado) acoes2.push({ ico: 'imprimir', rot: 'Imprimir cupom', fn: 'Impressora.imprimirPedido(currentPedidoDetalheId)', cls: '' });
+  _pdPagamentosIds = (pagamentos || []).map(x => x.id);
+  _pdPagamentosLista = pagamentos || [];
+  if (_pdPagamentosIds.length && !cancelado && isAdminLevel()) acoes2.push({ ico: 'estornar_pag', rot: 'Estornar pagamento', fn: 'pdEstornarPagamento()', cls: 'acao-amarela' });
+  if (p.status_entrega === 'entregue' && isAdminLevel()) acoes2.push({ ico: 'estornar_ent', rot: 'Estornar entrega', fn: 'estornarEntrega()', cls: 'acao-amarela' });
+  if (!cancelado) acoes2.push({ ico: 'cancelar', rot: 'Cancelar pedido', fn: 'cancelarPedido()', cls: 'acao-vermelha' });
+  const htmlAcao = a => `
+    <button type="button" class="btn-acao ${a.cls}" onclick="rippleBtnAcao(event);${a.fn}">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICO[a.ico]}</svg>
+      <span style="font-size:.74rem;font-weight:700;text-align:center">${a.rot}</span>
+    </button>`;
+  document.getElementById('pd-acoes').innerHTML = acoes1.map(htmlAcao).join('');
+  document.getElementById('pd-acoes2').innerHTML = acoes2.map(htmlAcao).join('');
+  document.getElementById('pd-acoes2').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(4, acoes2.length))}, 1fr)`;
 
   openModal('modal-pedido-detalhe');
+  if (painel === 'pagamento' && pendenteValor > 0) pdAbrirPainelPagamento();
+}
+
+function pdAbrirPainelPagamento() {
+  const card = document.getElementById('pd-pagamento-card');
+  card.style.display = 'block';
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function pdEscolherForma(forma) {
+  document.getElementById('pd-pagamento-forma').value = forma;
+  pdAtualizarFormaCards();
+}
+function pdAtualizarFormaCards() {
+  const v = document.getElementById('pd-pagamento-forma')?.value;
+  document.querySelectorAll('#pd-forma-cards [data-forma]').forEach(b => b.classList.toggle('active', b.dataset.forma === v));
+}
+
+// Atalho da lista: abre o pedido já no passo pedido (pagamento ou entrega).
+async function pedidoAcaoRapida(id, acao) {
+  await abrirPedidoDetalhe(id, acao === 'pagamento' ? 'pagamento' : undefined);
+  if (acao === 'entrega') marcarPedidoEntregue();
 }
 
 // Trava simples contra duplo clique/duplo toque: sem isso, dois cliques em
@@ -4928,7 +5867,7 @@ async function _confirmarPagamentoParcela(forma, valor) {
     logAtividade('pagamento_confirmado', `Pedido #${p.numero} · ${p.clientes ? p.clientes.nome : '—'} · ${fmtMoeda(valor)} (${forma})`);
     toast(currentUserRole === 'caixa' ? baseMsg : `${baseMsg} (não soma na gaveta do caixa)`);
     await Promise.all([atualizarPedido(id), atualizarPendentesClientes()]);
-    abrirPedidoDetalhe(id);
+    abrirPedidoDetalhe(id, 'pagamento');
   } finally {
     confirmandoPagamento = false;
   }
@@ -4937,6 +5876,19 @@ async function _confirmarPagamentoParcela(forma, valor) {
 // Desfaz um pagamento confirmado errado (ex: registrado como dinheiro, mas
 // foi Pix) — apaga o registro pra poder confirmar de novo com a forma
 // certa. Restrito a admin/desenvolvedor, mesma régua de estornarEntrega().
+let _pdPagamentosIds = [], _pdPagamentosLista = [];
+// Card "Estornar pagamento": com um só pagamento estorna direto; com vários,
+// abre uma lista para escolher qual.
+function pdEstornarPagamento() {
+  if (_pdPagamentosIds.length === 1) { estornarPagamento(_pdPagamentosIds[0]); return; }
+  const labels = { dinheiro: 'Dinheiro', pix: 'Pix', cartao_credito: 'Cartão de Crédito' };
+  document.getElementById('ep-lista').innerHTML = _pdPagamentosLista.map(pg => `
+    <button type="button" class="btn-acao acao-amarela" style="flex-direction:row;justify-content:space-between;padding:12px 14px" onclick="closeModal('modal-escolher-pagamento');estornarPagamento('${pg.id}')">
+      <span style="font-weight:700">${labels[pg.forma] || pg.forma} · ${fmtMoeda(pg.valor)}</span>
+      <span style="font-size:.75rem">${fmtDataHora(pg.data)}</span>
+    </button>`).join('');
+  openModal('modal-escolher-pagamento');
+}
 async function estornarPagamento(pagamentoId) {
   if (!isAdminLevel()) { toast('Só o administrador pode estornar pagamentos.', true); return; }
   const id = currentPedidoDetalheId;
@@ -4948,7 +5900,7 @@ async function estornarPagamento(pagamentoId) {
   if (pagamento.caixa_sessoes?.status === 'fechado') {
     aviso += '\n\nAtenção: esse pagamento pertence a uma sessão de caixa JÁ FECHADA. O valor esperado registrado no fechamento dessa sessão não é corrigido automaticamente.';
   }
-  if (!confirm(aviso)) return;
+  if (!(await confirmarAcao(aviso, { titulo: 'Estornar pagamento', perigo: true, textoOk: 'Estornar' }))) return;
 
   const { error } = await sb.from('pagamentos_pedido').delete().eq('id', pagamentoId);
   if (error) { toastErro('estornar pagamento', error); return; }
@@ -4990,7 +5942,7 @@ async function _cancelarPedido() {
   const aviso = jaEntregueCache
     ? `Cancelar o pedido de ${p.clientes ? p.clientes.nome : ''}? Como já foi entregue, o estoque e os saldos afetados serão revertidos.`
     : `Cancelar o pedido de ${p.clientes ? p.clientes.nome : ''}?`;
-  if (!confirm(aviso)) return;
+  if (!(await confirmarAcao(aviso, { titulo: 'Cancelar pedido', perigo: true, textoOk: 'Cancelar pedido' }))) return;
 
   // Lê status real do banco depois do confirm — cache pode estar desatualizado
   const { data: pedidoFresco } = await sb.from('pedidos').select('status, status_entrega').eq('id', id).single();
@@ -5076,7 +6028,7 @@ async function estornarEntrega() {
   const id = currentPedidoDetalheId;
   const p = allPedidos.find(x => x.id === id);
   if (!p || p.status_entrega !== 'entregue') return;
-  if (!confirm(`Estornar a entrega do pedido de ${p.clientes ? p.clientes.nome : ''}? Estoque e comodato voltam ao estado anterior à entrega, e o pedido volta para "entrega pendente" pra ser confirmado de novo. Pagamentos já confirmados não são alterados.`)) return;
+  if (!(await confirmarAcao(`Estornar a entrega do pedido de ${p.clientes ? p.clientes.nome : ''}? Estoque e comodato voltam ao estado anterior à entrega, e o pedido volta para "entrega pendente" pra ser confirmado de novo. Pagamentos já confirmados não são alterados.`, { titulo: 'Estornar entrega', perigo: true, textoOk: 'Estornar' }))) return;
 
   const { data: itens } = await sb.from('itens_pedido').select('*').eq('pedido_id', id);
   const cliente = allClientes.find(c => c.id === p.cliente_id);
@@ -5403,7 +6355,7 @@ async function confirmarAnoVazioEEntregar() {
   if (avisosComodato.length) avisos.push(`Vasilhame não devolvido (vai virar comodato com o cliente):\n${avisosComodato.join('\n')}`);
   if (avisosPoolNovo.length) avisos.push(`Estes anos de validade ainda não têm vazios em estoque e serão iniciados agora:\n${avisosPoolNovo.join('\n')}`);
   if (avisos.length) {
-    const prosseguir = confirm(`${avisos.join('\n\n')}\n\nContinuar?`);
+    const prosseguir = await confirmarAcao(`${avisos.join('\n\n')}\n\nContinuar?`, { titulo: 'Confirmar entrega' });
     if (!prosseguir) return;
   }
 
@@ -7209,7 +8161,7 @@ async function init() {
   if (session) await showApp();
 })();
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !AMBIENTE.local) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
 }
 

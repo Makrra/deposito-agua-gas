@@ -68,3 +68,28 @@ test('fechamento de caixa traz esperado, contado e diferença', () => {
   assert.ok(t.includes('R$ 548,00'));
   assert.ok(t.includes('-R$ 2,00'));
 });
+
+test('itens: tipo (Troca/Venda) vai entre parênteses ao lado de qtd x valor, com linha em branco entre itens', () => {
+  const p = { ...pedido, itens: [
+    { qtd: 2, nome: 'Água 20L Indaiá val. 2027', preco: 12.5, tipo: 'Troca', detalhes: ['Vazio devolvido: 2x val. 2027'] },
+    { qtd: 1, nome: 'Gás Azul', preco: 115, tipo: 'Venda do vasilhame', detalhes: [] },
+  ], total: 140 };
+  const balcao = comoTexto(I.montarCupomPedido(p)).replace(/[\x00-\x09\x0b-\x1f]|\x1d.|\x1b.[\x00-\x09]?/g, '');
+  assert.match(balcao, /2 x R\$ 12,50 \(Troca\)\s+R\$ 25,00/);
+  assert.match(balcao, /1 x R\$ 115,00 \(Venda do vasilhame\)\s+R\$ 115,00/);
+  const entrega = comoTexto(I.montarCupomEntrega(p));
+  // na via do entregador o tipo fica numa linha abaixo do item (sem parênteses)
+  const limpo = entrega.replace(/\x1b.[\x00\x01]|\x1d!./g, '');
+  assert.ok(/2x .gua 20L Indai. val\. 2027\n *Troca\n/.test(limpo));
+  assert.ok(/1x G.s Azul\n *Venda do vasilhame\n/.test(limpo));
+  assert.ok(!entrega.includes('R$'));
+  // linha em branco entre um item e o seguinte
+  assert.ok(/\n\n[^\n]*G.s Azul/.test(comoTexto(I.montarCupomEntrega(p)).replace(/\x1b.[\x00\x01]|\x1d!./g, '')));
+});
+
+test('index.html carrega impressora.js com ?v= igual ao APP_VERSION (senão o navegador usa uma cópia velha e imprime no formato antigo)', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+  const versao = html.match(/const APP_VERSION = '([^']+)'/)[1];
+  assert.ok(html.includes(`<script src="impressora.js?v=${versao}"></script>`),
+    `atualize o ?v= do impressora.js no index.html para ${versao}`);
+});

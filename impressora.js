@@ -105,9 +105,10 @@
 
     _negrito(on) { this.buf.push(ESC, 0x45, on ? 1 : 0); }
 
-    texto(texto = '', { negrito = false, centro = false, grande = false } = {}) {
-      const largura = grande ? Math.floor(this.colunas / 2) : this.colunas;
+    texto(texto = '', { negrito = false, centro = false, grande = false, recuo = 0 } = {}) {
+      const largura = (grande ? Math.floor(this.colunas / 2) : this.colunas) - recuo;
       for (let linha of quebrar(texto, largura)) {
+        if (recuo) linha = ' '.repeat(recuo) + linha;
         if (centro) linha = ' '.repeat(Math.max(0, Math.floor((largura - linha.length) / 2))) + linha;
         this._negrito(negrito);
         this.buf.push(GS, 0x21, grande ? 0x11 : 0x00); // GS ! n: tamanho
@@ -166,7 +167,7 @@
 
   /**
    * d: { empresa:{nome,telefone}, numero, data, cliente:{nome,endereco},
-   *      entregador, itens:[{nome, qtd, preco, detalhes:[str]}], total,
+   *      entregador, itens:[{nome, qtd, preco, tipo, detalhes:[str]}], total,
    *      pagamento, situacao, observacao }
    * (o telefone do cliente não é impresso)
    */
@@ -181,10 +182,16 @@
     if (cli.endereco) c.texto(`Endereço: ${cli.endereco}`);
     if (d.entregador) c.texto(`Entregador: ${d.entregador}`);
     c.linha();
+    // Itens com respiro: linha em branco entre eles, nome em negrito e o tipo
+    // (Troca / Venda do vasilhame...) entre parênteses ao lado de qtd x valor.
     for (const it of d.itens || []) {
-      c.texto(it.nome);
-      c.colunasLR(`  ${it.qtd} x ${moeda(it.preco)}`, moeda(it.qtd * it.preco));
-      for (const det of it.detalhes || []) c.texto('  ' + det);
+      c.texto(it.nome, { negrito: true });
+      const esq = `  ${it.qtd} x ${moeda(it.preco)}${it.tipo ? ` (${it.tipo})` : ''}`;
+      const dir = moeda(it.qtd * it.preco);
+      if (esq.length > c.colunas - dir.length - 1) { c.texto(esq); c.colunasLR('', dir); } // não cabe na linha: valor desce
+      else c.colunasLR(esq, dir);
+      for (const det of it.detalhes || []) c.texto(det, { recuo: 2 });
+      c.texto('');
     }
     c.linha();
     c.colunasLR('TOTAL', moeda(d.total), true);
@@ -220,8 +227,10 @@
     c.linha();
     c.texto('ITENS', { negrito: true });
     for (const it of d.itens || []) {
-      c.texto(`${it.qtd}x ${it.nome}`);
-      for (const det of it.detalhes || []) c.texto('   ' + det);
+      c.texto(`${it.qtd}x ${it.nome}`, { negrito: true });
+      // tipo (Troca / Venda do vasilhame...) numa linha abaixo, como antes
+      for (const det of [it.tipo, ...(it.detalhes || [])].filter(Boolean)) c.texto(det, { recuo: 3 });
+      c.texto('');
     }
     // No pagamento múltiplo o app grava na observação uma linha automática
     // ("Múltiplo: Dinheiro R$ ... + Pix R$ ..."): é valor, não vai pro entregador.
@@ -379,7 +388,7 @@
 
   const FORMA_LABEL = { dinheiro: 'Dinheiro', pix: 'Pix', cartao_credito: 'Cartão de crédito', misto: 'Misto', multiplo: 'Múltiplo' };
   const TIPO_VASILHAME_LABEL = { troca: 'Troca', venda: 'Venda do vasilhame', comodato: 'Comodato',
-                                 vazio_avulso: 'Venda de vazio', vazio_gas_avulso: 'Venda de vazio (gás)' };
+                                 vazio_avulso: 'Venda de vazio', vazio_gas_avulso: 'Venda de vazio gás' };
 
   function nomeItem(it) {
     if (it.tipo_vasilhame === 'vazio_avulso') return `Vasilhame ${it.tamanho_litros_vazio}L val. ${it.ano_validade_vazio}`;
@@ -423,10 +432,10 @@
         dataEntrega: p.status_entrega === 'entregue' ? dataHora(p.data_entrega) : '',
       },
       itens: (itens || []).map(it => {
-        const detalhes = [TIPO_VASILHAME_LABEL[it.tipo_vasilhame] || it.tipo_vasilhame];
+        const detalhes = [];
         const devolvidos = (splits || []).filter(s => s.item_pedido_id === it.id);
         if (devolvidos.length) detalhes.push('Vazio devolvido: ' + devolvidos.map(s => `${s.quantidade}x val. ${s.ano_validade}`).join(', '));
-        return { nome: nomeItem(it), qtd: it.quantidade, preco: parseFloat(it.preco_unitario) + parseFloat(it.preco_vasilhame || 0), detalhes };
+        return { nome: nomeItem(it), qtd: it.quantidade, preco: parseFloat(it.preco_unitario) + parseFloat(it.preco_vasilhame || 0), tipo: TIPO_VASILHAME_LABEL[it.tipo_vasilhame] || it.tipo_vasilhame || '', detalhes };
       }),
       total,
       pagamento: FORMA_LABEL[p.forma_pagamento] || p.forma_pagamento,
@@ -524,6 +533,10 @@
         <div class="form-group">
           <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="imp-auto-fechamento"> Imprimir o fechamento ao fechar o caixa</label>
         </div>
+        <div class="form-group" style="padding:10px 12px;border:1px solid var(--border);border-radius:10px">
+          <div id="imp-status" class="card-sub" style="margin-bottom:8px">Verificando...</div>
+          <button class="btn btn-success btn-sm btn-block" id="imp-btn-ligar" onclick="Impressora.reiniciarAgente()">Reiniciar impressora</button>
+        </div>
         <button class="btn btn-primary btn-sm btn-block" onclick="Impressora.salvarConfig()">Salvar</button>
         <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px" onclick="Impressora.imprimirTeste()">Imprimir cupom de teste</button>
         <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px" onclick="closeModal('modal-impressora')">Fechar</button>
@@ -541,7 +554,72 @@
     document.getElementById('imp-auto-pedido').checked = cfg.autoPedido;
     document.getElementById('imp-auto-fechamento').checked = cfg.autoFechamento;
     openModal('modal-impressora');
+    atualizarStatusAgente();
   }
+
+  // ---------------- Ligar / desligar o agente local ----------------
+  // O navegador não abre programas sozinho: o botão chama o endereço
+  // depositoimpressora:// (registrado uma vez no Windows por
+  // impressora/registrar-botao.py), que abre o ligar.pyw.
+  function urlAgenteDaTela() {
+    const el = document.getElementById('imp-url');
+    return ((el && el.value.trim()) || lerCfg().url || 'http://localhost:9101').replace(/\/+$/, '');
+  }
+
+  async function agenteLigado() {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 1500);
+      const r = await fetch(urlAgenteDaTela() + '/status', { signal: ctrl.signal });
+      clearTimeout(t);
+      return r.ok;
+    } catch (_) { return false; }
+  }
+
+  function mostrarStatusAgente(ligado, texto) {
+    const el = document.getElementById('imp-status');
+    if (!el) return;
+    el.innerHTML = `<span style="font-weight:700;color:${ligado ? 'var(--green)' : 'var(--red)'}">● ${ligado ? 'Impressora ligada' : 'Impressora desligada'}</span>${texto ? `<div style="margin-top:4px">${texto}</div>` : ''}`;
+    const l = document.getElementById('imp-btn-ligar');
+    if (l) l.disabled = false;
+  }
+
+  async function atualizarStatusAgente() {
+    const ligado = await agenteLigado();
+    mostrarStatusAgente(ligado, ligado ? '' : 'Clique em <b>Reiniciar impressora</b> para ligar.');
+  }
+
+  // O "vigia" (impressora/vigia.pyw) fica sempre ligado no computador, uma porta acima
+  // do agente. Ele liga/reinicia o agente; o botão só conversa com ele pela rede,
+  // sem abrir programa pelo navegador.
+  function urlVigiaDaTela() {
+    const u = new URL(urlAgenteDaTela());
+    u.port = String(Number(u.port || 80) + 1);
+    return u.origin;
+  }
+
+  async function chamarVigia(caminho, metodo) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const r = await fetch(urlVigiaDaTela() + caminho, { method: metodo || 'POST', signal: ctrl.signal });
+      return r.ok ? await r.json() : null;
+    } catch (_) { return null; } finally { clearTimeout(t); }
+  }
+
+  const TEXTO_SEM_VIGIA = 'O programa que cuida da impressora não está ativo neste computador. Dê um duplo clique em <b>iniciar-impressora.bat</b>, na pasta do sistema (uma vez por computador: <b>python impressora\\registrar-botao.py inicio</b> para ele ligar sozinho com o Windows).';
+
+  async function reiniciarAgente() {
+    const b = document.getElementById('imp-btn-ligar'); if (b) b.disabled = true;
+    mostrarStatusAgente(false, 'Reiniciando a impressora...');
+    const r = await chamarVigia('/reiniciar');
+    if (!r) { mostrarStatusAgente(await agenteLigado(), TEXTO_SEM_VIGIA); return; }
+    const ligado = await agenteLigado();
+    mostrarStatusAgente(ligado, ligado ? '' : 'O agente não subiu. Veja o arquivo impressora/agente.log.');
+    if (ligado) toast('Impressora reiniciada!');
+  }
+
+  async function ligarAgente() { return reiniciarAgente(); }
 
   /** Lê o formulário; devolve a configuração ou null (com aviso) se for inválida. */
   function lerFormulario() {
@@ -577,5 +655,5 @@
   }
 
   global.Impressora = { ...api, imprimirPedido, imprimirFechamentoCaixa, aposCriarPedido, aposFecharCaixa,
-                        abrirConfig, salvarConfig, imprimirTeste, lerCfg, enviar };
+                        abrirConfig, salvarConfig, imprimirTeste, lerCfg, enviar, ligarAgente, reiniciarAgente };
 })(typeof window !== 'undefined' ? window : globalThis);
