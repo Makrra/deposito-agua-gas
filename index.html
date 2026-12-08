@@ -19,7 +19,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') docu
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="impressora.js?v=2026-12-07.19"></script>
+<script src="impressora.js?v=2026-12-08.1"></script>
 <style>
 :root {
   --bg: #f4f7fb;
@@ -57,6 +57,25 @@ body {
 }
 .header h1 { font-size: 1.2rem; font-weight: 700; color: var(--accent2); }
 .header .subtitle { font-size: 0.75rem; color: var(--muted); }
+.header .header-info { min-width: 0; flex: 1 1 auto; }
+.header .header-acoes { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.header h1, .header .subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Celular: cabeçalho compacto, uma linha fina */
+@media (max-width: 519px) {
+  .header { padding: 6px 12px; padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
+  .header h1 { font-size: 0.95rem; line-height: 1.2; }
+  .header .subtitle { font-size: 0.62rem; line-height: 1.2; }
+  .header .sub-desc { display: none; }
+  .header .header-acoes { gap: 5px; margin-left: 8px; }
+  .header .role-badge { font-size: 0.6rem; padding: 2px 6px; letter-spacing: .3px; }
+  .header .logout-btn { padding: 5px 8px; font-size: 0.7rem; }
+}
+@media (max-width: 399px) {
+  .header h1 { font-size: 0.9rem; }
+  .header .header-acoes { gap: 4px; margin-left: 6px; }
+  .header .role-badge { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header .logout-btn { padding: 5px 7px; }
+}
 .role-badge {
   font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
   padding: 3px 8px; border-radius: 20px; background: rgba(14,165,196,.12); color: var(--accent2);
@@ -521,11 +540,11 @@ select.form-control option { background: var(--surface); }
 <div id="app" style="display:none">
 
 <div class="header">
-  <div>
+  <div class="header-info">
     <h1>Depósito do Mago</h1>
-    <div class="subtitle">Gestão de pedidos e entrega · v<span id="app-versao"></span></div>
+    <div class="subtitle"><span class="sub-desc">Gestão de pedidos e entrega · </span>v<span id="app-versao"></span></div>
   </div>
-  <div style="display:flex;align-items:center;gap:8px">
+  <div class="header-acoes">
     <span class="role-badge" id="header-role-badge"></span>
     <button class="logout-btn" onclick="Impressora.abrirConfig()" title="Impressora">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="display:block"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
@@ -1811,7 +1830,7 @@ let currentUserId = null;
 // dias nunca recarrega sozinho e seguia rodando código antigo (foi assim que
 // o caixa continuou gravando sem autor depois da correção). A checagem abaixo
 // compara esta constante com a do index.html publicado e recarrega o app.
-const APP_VERSION = '2026-12-07.19';
+const APP_VERSION = '2026-12-08.1';
 
 async function checarVersaoNova() {
   if (!navigator.onLine) return;
