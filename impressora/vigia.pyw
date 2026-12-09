@@ -8,12 +8,15 @@
       POST /reiniciar  -> encerra o agente e liga de novo (cura impressora/agente travado)
 - Só uma cópia roda por vez (se a porta já estiver em uso, esta sai calada).
 
-Começa com o Windows (python registrar-botao.py inicio) ou com um duplo clique em
-iniciar-impressora.bat. Registra o que faz em vigia.log.
+Windows: começa com o Windows (python registrar-botao.py inicio) ou com um duplo clique em
+iniciar-impressora.bat. Linux: serviço systemd criado por instalar-linux.sh.
+Registra o que faz em vigia.log.
 """
 import datetime
 import json
+import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -31,8 +34,11 @@ HOSTS = {f"localhost:{PORTA}", f"127.0.0.1:{PORTA}"}
 CREATE_NO_WINDOW = 0x08000000
 DETACHED_PROCESS = 0x00000008
 
+WINDOWS = sys.platform == "win32"
+
 _trava = threading.Lock()
 _ultimo_inicio = 0.0
+_filho = None  # processo do agente iniciado por este vigia (para recolher no Linux)
 
 
 def diario(texto):
@@ -58,26 +64,53 @@ def python_com_console():
 
 
 def pids_do_agente():
-    """PIDs que estão escutando a porta do agente (lido do netstat)."""
-    r = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True,
-                       creationflags=CREATE_NO_WINDOW, timeout=15)
+    """PIDs que estão escutando a porta do agente (netstat no Windows, ss no Linux)."""
     pids = set()
-    for linha in r.stdout.splitlines():
-        m = re.search(rf"127\.0\.0\.1:{PORTA_AGENTE}\s+\S+\s+LISTENING\s+(\d+)", linha)
-        if m:
+    if WINDOWS:
+        r = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True,
+                           creationflags=CREATE_NO_WINDOW, timeout=15)
+        for linha in r.stdout.splitlines():
+            m = re.search(rf"127\.0\.0\.1:{PORTA_AGENTE}\s+\S+\s+LISTENING\s+(\d+)", linha)
+            if m:
+                pids.add(int(m.group(1)))
+    else:
+        r = subprocess.run(["ss", "-ltnp", f"sport = :{PORTA_AGENTE}"], capture_output=True,
+                           text=True, timeout=15)
+        for m in re.finditer(r"pid=(\d+)", r.stdout):
             pids.add(int(m.group(1)))
+        if _filho is not None and _filho.poll() is None:
+            pids.add(_filho.pid)
     return pids
 
 
+def _matar(pid):
+    if WINDOWS:
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True,
+                       creationflags=CREATE_NO_WINDOW, timeout=15)
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(20):
+            os.kill(pid, 0)  # ainda vivo?
+            time.sleep(0.1)
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def iniciar_agente():
-    global _ultimo_inicio
+    global _ultimo_inicio, _filho
     with _trava:
         if porta_aberta(PORTA_AGENTE):
             return True
         with open(PASTA / "agente.log", "ab") as log:
-            subprocess.Popen([python_com_console(), "agente.py"], cwd=str(PASTA),
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS)
+            if WINDOWS:
+                _filho = subprocess.Popen([python_com_console(), "agente.py"], cwd=str(PASTA),
+                                          stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                          creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS)
+            else:
+                _filho = subprocess.Popen([sys.executable, "agente.py"], cwd=str(PASTA),
+                                          stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         _ultimo_inicio = time.time()
         diario("agente iniciado")
         for _ in range(20):
@@ -90,9 +123,13 @@ def iniciar_agente():
 
 def encerrar_agente():
     for pid in pids_do_agente():
-        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True,
-                       creationflags=CREATE_NO_WINDOW, timeout=15)
+        _matar(pid)
         diario(f"agente (pid {pid}) encerrado")
+    if _filho is not None:
+        try:
+            _filho.wait(timeout=3)  # recolhe o processo encerrado (evita zumbi no Linux)
+        except subprocess.TimeoutExpired:
+            pass
     for _ in range(20):
         if not porta_aberta(PORTA_AGENTE):
             break
@@ -102,6 +139,8 @@ def encerrar_agente():
 def laco_vigia():
     while True:
         try:
+            if _filho is not None:
+                _filho.poll()  # recolhe o agente que morreu (sem deixar zumbi)
             if not porta_aberta(PORTA_AGENTE) and time.time() - _ultimo_inicio > 5:
                 diario("agente parado: ligando de novo")
                 iniciar_agente()

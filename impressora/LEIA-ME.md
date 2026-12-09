@@ -18,6 +18,18 @@ O **vigia** (`vigia.pyw`) é um programa pequeno, sem janela, que fica sempre li
 
 **Uma vez por computador:** `python registrar-botao.py inicio` (o vigia passa a ligar junto com o Windows). Para desfazer: `python registrar-botao.py remover-inicio`. Alternativa manual: duplo clique em `iniciar-impressora.bat` (liga o vigia; pode fechar a janela). Se o botão avisar que o programa não está ativo, é o vigia que não está rodando: duplo clique no `.bat`. Registros em `vigia.log` e `agente.log`.
 
+## Linux (Mint/Ubuntu): serviço que liga sozinho
+
+1. Cadastre a impressora no CUPS com o **mesmo nome do `config.json`** (`MDK-081`), modelo
+   **Raw** (ou *Generic Text-Only*). Teste: `printf 'Teste\n\n\n\x1dV\x00' | lp -d MDK-081 -o raw`.
+2. Precisa de Python 3.7+ (no Mint 19: `sudo apt install python3.8`, via PPA deadsnakes) e
+   `cups-client`.
+3. Na pasta `impressora/`, **sem sudo**: `bash instalar-linux.sh`. Ele cria o serviço
+   `deposito-impressora` (systemd), que liga com o computador, liga o agente, o religa se
+   cair e atende o botão **Reiniciar impressora** do sistema (mesmo vigia do Windows).
+4. Conferir: `systemctl status deposito-impressora` e os arquivos `vigia.log` / `agente.log`.
+5. Remover: `bash instalar-linux.sh remover`.
+
 ### Jeito antigo (não usado mais pela tela): botão por protocolo
 
 O botão antigo chamava `depositoimpressora://ligar` → `ligar.pyw`; o Edge deste computador não o abriu.
