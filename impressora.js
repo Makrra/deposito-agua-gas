@@ -294,9 +294,122 @@
     return c.avancarECortar().bytes();
   }
 
+  // ------------------------------------------------------------------
+  // Resumos do fechamento de caixa (4 comprovantes extras)
+  // d (comum): { empresa, periodo:'Caixa de ... a ...', parcial: bool }
+  // ------------------------------------------------------------------
+
+  /** Texto do banco que veio escapado pra HTML ("&amp;") volta ao normal. */
+  function textoPuro(s) {
+    return String(s ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
+  }
+
+  function cabecalhoResumo(c, d, titulo, subtitulo) {
+    cabecalho(c, d.empresa);
+    c.texto(titulo, { negrito: true, centro: true });
+    if (subtitulo) c.texto(subtitulo, { centro: true });
+    if (d.periodo) c.texto(d.periodo, { centro: true });
+    if (d.parcial) c.texto('(CAIXA AINDA ABERTO - PARCIAL)', { centro: true });
+    c.linha();
+  }
+
+  /** d.pedidos: { criados, cancelados, entregues, entregaPendente, pagos,
+   *  pagamentoPendente, finalizados, totalVendido, totalPendente } */
+  function montarCupomResumoPedidos(d) {
+    const p = d.pedidos || {};
+    const c = new Cupom();
+    cabecalhoResumo(c, d, 'RESUMO DOS PEDIDOS');
+    c.colunasLR('Pedidos no período', String(p.criados || 0));
+    c.colunasLR('  Cancelados', String(p.cancelados || 0));
+    c.colunasLR('  Válidos', String((p.criados || 0) - (p.cancelados || 0)));
+    c.linha();
+    c.texto('ENTREGA', { negrito: true });
+    c.colunasLR('  Entregues', String(p.entregues || 0));
+    c.colunasLR('  A entregar', String(p.entregaPendente || 0));
+    c.linha();
+    c.texto('PAGAMENTO', { negrito: true });
+    c.colunasLR('  Pagos', String(p.pagos || 0));
+    c.colunasLR('  Aguardando pagamento', String(p.pagamentoPendente || 0));
+    c.linha();
+    c.colunasLR('FINALIZADOS (entregues e pagos)', String(p.finalizados || 0), true);
+    c.linha();
+    const vendido = Number(p.totalVendido || 0);
+    const pendente = Number(p.totalPendente || 0);
+    c.colunasLR('Total vendido', moeda(vendido), true);
+    c.colunasLR('  Já pago', moeda(vendido - pendente));
+    c.colunasLR('  A receber', moeda(pendente));
+    return c.avancarECortar().bytes();
+  }
+
+  /** d.recebido / d.pendente: { dinheiro, pix, cartao_credito } */
+  function montarCupomRecebimentos(d) {
+    const rec = d.recebido || {};
+    const pen = d.pendente || {};
+    const FORMAS = [['Dinheiro', 'dinheiro'], ['Pix', 'pix'], ['Cartão', 'cartao_credito']];
+    const c = new Cupom();
+    cabecalhoResumo(c, d, 'RECEBIMENTOS POR FORMA');
+    const trio = (nome, a, b, negrito) => c.colunasLR(nome.padEnd(10) + a.padStart(18), b.padStart(19), negrito);
+    trio('', 'Recebido', 'Pendente');
+    c.linha();
+    let totRec = 0, totPen = 0;
+    for (const [nome, k] of FORMAS) {
+      totRec += Number(rec[k] || 0); totPen += Number(pen[k] || 0);
+      trio(nome, moeda(rec[k]), moeda(pen[k]));
+    }
+    c.linha();
+    c.colunasLR('TOTAL RECEBIDO', moeda(totRec), true);
+    c.colunasLR('TOTAL PENDENTE', moeda(totPen), true);
+    c.linha();
+    c.texto('Recebido = confirmado pelo Caixa nesta sessão. Pendente = pedidos do período ainda não pagos, na forma escolhida no pedido.');
+    return c.avancarECortar().bytes();
+  }
+
+  /** d.agua: [{ nome, anos:[{ ano, qtd }] }] (só garrafões cheios vendidos) */
+  function montarCupomAguaVendida(d) {
+    const c = new Cupom();
+    cabecalhoResumo(c, d, 'ÁGUAS VENDIDAS', 'por tipo e ano de validade');
+    const marcas = (d.agua || []).filter(m => (m.anos || []).some(a => a.qtd > 0));
+    let total = 0;
+    if (!marcas.length) c.texto('Nenhuma água vendida no período.');
+    marcas.forEach((m, i) => {
+      const sub = m.anos.reduce((s, a) => s + a.qtd, 0);
+      total += sub;
+      if (i) c.texto('');
+      c.colunasLR(textoPuro(m.nome), String(sub), true);
+      for (const a of [...m.anos].sort((x, y) => x.ano - y.ano)) c.colunasLR(`  Validade ${a.ano}`, String(a.qtd));
+    });
+    c.linha();
+    c.colunasLR('TOTAL DE GARRAFÕES', String(total), true);
+    return c.avancarECortar().bytes();
+  }
+
+  /** d.gas: [{ nome, qtd }] (botijões entregues no período) */
+  function montarCupomGasVendido(d) {
+    const c = new Cupom();
+    cabecalhoResumo(c, d, 'GÁS VENDIDO', 'botijões entregues por marca');
+    const marcas = (d.gas || []).filter(g => g.qtd > 0);
+    if (!marcas.length) c.texto('Nenhum gás vendido no período.');
+    for (const g of marcas) c.colunasLR(textoPuro(g.nome), String(g.qtd));
+    c.linha();
+    c.colunasLR('TOTAL DE BOTIJÕES', String(marcas.reduce((s, g) => s + g.qtd, 0)), true);
+    return c.avancarECortar().bytes();
+  }
+
+  /** Os 4 resumos em sequência (um envio só). */
+  function montarCuponsResumoCaixa(d) {
+    const partes = [montarCupomResumoPedidos(d), montarCupomRecebimentos(d),
+                    montarCupomAguaVendida(d), montarCupomGasVendido(d)];
+    const tudo = new Uint8Array(partes.reduce((s, p) => s + p.length, 0));
+    let pos = 0;
+    for (const p of partes) { tudo.set(p, pos); pos += p.length; }
+    return tudo;
+  }
+
   const api = { Cupom, codificar, quebrar, moeda, moedaSinal, dataHora,
                 montarCupomTeste, montarCupomPedido, montarCupomEntrega, montarCuponsPedido,
-                montarCupomFechamento, COLUNAS };
+                montarCupomFechamento, montarCupomResumoPedidos, montarCupomRecebimentos,
+                montarCupomAguaVendida, montarCupomGasVendido, montarCuponsResumoCaixa, COLUNAS };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return; // Node: só a parte pura
@@ -490,6 +603,39 @@
     }
   }
 
+  /** Os 4 resumos do caixa (pedidos, recebimentos, águas, gás) num envio só. */
+  async function imprimirResumosCaixa(sessaoId) {
+    if (!exigirAtiva()) return;
+    if (emAndamento.has('resumos:' + sessaoId)) return;
+    emAndamento.add('resumos:' + sessaoId);
+    try {
+      const r = await buscarDadosSessaoCaixa(sessaoId);
+      if (r.error) { toastErro('carregar o caixa para imprimir', r.error); return; }
+      const s = r.sessao;
+      const aberto = s.status === 'aberto';
+      const fim = aberto || !s.fechado_em ? new Date().toISOString() : s.fechado_em;
+      const resumo = await calcularResumoPeriodoCaixa(s.aberto_em, fim, s.id);
+      const pr = resumo.pedidosResumo;
+      const porMarca = resumo.estoqueResumo.vendidosPorMarca.porMarca || {};
+      await enviarComAviso(montarCuponsResumoCaixa({
+        empresa: empresaDaCfg(lerCfg()),
+        periodo: `Caixa de ${dataHora(s.aberto_em)} a ${dataHora(fim)}`,
+        parcial: aberto,
+        pedidos: pr,
+        recebido: pr.recebidoPorForma,
+        pendente: pr.pendentePorForma,
+        agua: Object.values(porMarca).map(m => ({
+          nome: m.label,
+          anos: Object.entries(m.porAno).map(([ano, qtd]) => ({ ano: Number(ano), qtd })),
+        })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+        gas: Object.entries(resumo.gasVendido || {}).map(([nome, qtd]) => ({ nome, qtd }))
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+      }));
+    } finally {
+      emAndamento.delete('resumos:' + sessaoId);
+    }
+  }
+
   // Impressão automática (opcional, por aparelho). Não bloqueia nem
   // interrompe o fluxo: falha de impressão só mostra aviso.
   function aposCriarPedido(id) {
@@ -499,7 +645,10 @@
 
   function aposFecharCaixa(sessaoId) {
     const cfg = lerCfg();
-    if (cfg.ativa && cfg.autoFechamento) imprimirFechamentoCaixa(sessaoId);
+    if (cfg.ativa && cfg.autoFechamento) {
+      // o cupom do caixa primeiro; os 4 resumos logo depois (falha em um não impede o outro)
+      imprimirFechamentoCaixa(sessaoId).catch(() => {}).then(() => imprimirResumosCaixa(sessaoId)).catch(() => {});
+    }
   }
 
   // ---------------- Tela de configuração ----------------
@@ -531,7 +680,7 @@
           <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="imp-auto-pedido"> Imprimir o pedido ao criá-lo</label>
         </div>
         <div class="form-group">
-          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="imp-auto-fechamento"> Imprimir o fechamento ao fechar o caixa</label>
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="imp-auto-fechamento"> Imprimir o fechamento ao fechar o caixa (com os 4 resumos)</label>
         </div>
         <div class="form-group" style="padding:10px 12px;border:1px solid var(--border);border-radius:10px">
           <div id="imp-status" class="card-sub" style="margin-bottom:8px">Verificando...</div>
@@ -654,6 +803,6 @@
     await enviarComAviso(montarCupomTeste({ nome: cfg.empresaNome, telefone: cfg.empresaTelefone }), cfg.url);
   }
 
-  global.Impressora = { ...api, imprimirPedido, imprimirFechamentoCaixa, aposCriarPedido, aposFecharCaixa,
+  global.Impressora = { ...api, imprimirPedido, imprimirFechamentoCaixa, imprimirResumosCaixa, aposCriarPedido, aposFecharCaixa,
                         abrirConfig, salvarConfig, imprimirTeste, lerCfg, enviar, ligarAgente, reiniciarAgente };
 })(typeof window !== 'undefined' ? window : globalThis);

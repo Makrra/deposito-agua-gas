@@ -19,7 +19,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') docu
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="impressora.js?v=2026-12-08.1"></script>
+<script src="impressora.js?v=2026-12-10.1"></script>
 <style>
 :root {
   --bg: #f4f7fb;
@@ -1329,6 +1329,7 @@ select.form-control option { background: var(--surface); }
     <div class="modal-title" id="rc-titulo">Relatório do Caixa</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px" id="rc-badges"></div>
     <button class="btn btn-outline btn-sm btn-block" style="margin-bottom:14px" onclick="Impressora.imprimirFechamentoCaixa(relatorioCaixaSessao.id)">Imprimir Cupom</button>
+    <button class="btn btn-outline btn-sm btn-block" style="margin-bottom:14px" onclick="Impressora.imprimirResumosCaixa(relatorioCaixaSessao.id)">Imprimir os 4 Resumos (pedidos, recebimentos, águas, gás)</button>
 
     <div class="stats" style="grid-template-columns:repeat(2,1fr)">
       <div class="stat-card"><div class="stat-val" id="rc-troco-inicial">—</div><div class="stat-lbl">Troco Inicial</div></div>
@@ -1830,7 +1831,7 @@ let currentUserId = null;
 // dias nunca recarrega sozinho e seguia rodando código antigo (foi assim que
 // o caixa continuou gravando sem autor depois da correção). A checagem abaixo
 // compara esta constante com a do index.html publicado e recarrega o app.
-const APP_VERSION = '2026-12-08.1';
+const APP_VERSION = '2026-12-10.1';
 
 async function checarVersaoNova() {
   if (!navigator.onLine) return;
@@ -6645,7 +6646,7 @@ async function loadCaixa() {
 // usado tanto no card "ao vivo" do caixa aberto quanto no relatório de uma
 // sessão já fechada.
 async function calcularResumoPeriodoCaixa(inicio, fim, sessaoId = null) {
-  const { data: pedidos } = await sb.from('pedidos').select('id, total, status, status_entrega').gte('data', inicio).lte('data', fim);
+  const { data: pedidos } = await sb.from('pedidos').select('id, total, status, status_entrega, forma_pagamento, valor_dinheiro_misto, valor_pix_misto, parcelas_esperadas').gte('data', inicio).lte('data', fim);
   const lista = pedidos || [];
   const naoCancelados = lista.filter(p => p.status !== 'cancelado');
 
@@ -6655,14 +6656,48 @@ async function calcularResumoPeriodoCaixa(inicio, fim, sessaoId = null) {
   // de UUIDs na URL falha silenciosamente (mesmo problema já corrigido no
   // dashboard; aqui o período normalmente é curto, mas o risco é o mesmo).
   let pagoPorPedido = {};
+  const pagoPorPedidoForma = {}; // pedido_id -> forma -> valor (pro "pendente por forma" dos comprovantes)
   {
     const { data: pagamentos, error: errPagamentos } = await sb.from('pagamentos_pedido')
-      .select('pedido_id, valor, pedidos!inner(data)').gte('pedidos.data', inicio).lte('pedidos.data', fim);
+      .select('pedido_id, forma, valor, pedidos!inner(data)').gte('pedidos.data', inicio).lte('pedidos.data', fim);
     if (errPagamentos) toastErro('carregar pagamentos do período do caixa', errPagamentos);
     (pagamentos || []).forEach(pg => {
       pagoPorPedido[pg.pedido_id] = roundMoeda((pagoPorPedido[pg.pedido_id] || 0) + parseFloat(pg.valor));
+      const porForma = pagoPorPedidoForma[pg.pedido_id] || (pagoPorPedidoForma[pg.pedido_id] = {});
+      porForma[pg.forma] = roundMoeda((porForma[pg.forma] || 0) + parseFloat(pg.valor));
     });
   }
+
+  // Quanto falta receber, por forma — mesma conta do card "Pagamentos pendentes"
+  // do dashboard (pedido pago em várias formas pende em cada uma).
+  const pendentePorForma = { dinheiro: 0, pix: 0, cartao_credito: 0 };
+  naoCancelados.forEach(p => {
+    const pago = pagoPorPedidoForma[p.id] || {};
+    const parcelas = getParcelasEsperadas(p);
+    if (parcelas) {
+      parcelas.forEach(parc => {
+        if (pendentePorForma[parc.forma] != null)
+          pendentePorForma[parc.forma] = roundMoeda(pendentePorForma[parc.forma] + Math.max(0, roundMoeda(parc.valor - (pago[parc.forma] || 0))));
+      });
+    } else if (pendentePorForma[p.forma_pagamento] != null) {
+      const totalPago = Object.values(pago).reduce((s, v) => s + v, 0);
+      pendentePorForma[p.forma_pagamento] = roundMoeda(pendentePorForma[p.forma_pagamento] + Math.max(0, roundMoeda(parseFloat(p.total) - totalPago)));
+    }
+  });
+  const totalVendido = roundMoeda(naoCancelados.reduce((s, p) => s + parseFloat(p.total), 0));
+  const totalPendente = roundMoeda(pendentePorForma.dinheiro + pendentePorForma.pix + pendentePorForma.cartao_credito);
+
+  // Botijões de gás entregues na janela, por marca (gás = item sem lote; o
+  // "vazio de gás avulso" não é venda de gás e fica de fora).
+  const { data: itensGas, error: errGas } = await sb.from('itens_pedido')
+    .select('quantidade, tipo_vasilhame, marcas(nome, tipo), pedidos!inner(status, status_entrega, data_entrega)')
+    .is('lote_id', null).eq('pedidos.status_entrega', 'entregue').neq('pedidos.status', 'cancelado')
+    .gte('pedidos.data_entrega', inicio).lte('pedidos.data_entrega', fim);
+  if (errGas) toastErro('carregar gás vendido do período do caixa', errGas);
+  const gasVendido = {};
+  (itensGas || []).filter(it => it.marcas?.tipo === 'gas' && it.tipo_vasilhame !== 'vazio_gas_avulso').forEach(it => {
+    gasVendido[it.marcas.nome] = (gasVendido[it.marcas.nome] || 0) + Number(it.quantidade || 0);
+  });
 
   // recebidoPorForma: mesma régua do "Dinheiro Recebido" na gaveta — só o
   // que foi confirmado pelo perfil "caixa" nesta sessão (caixa_sessao_id),
@@ -6683,7 +6718,9 @@ async function calcularResumoPeriodoCaixa(inicio, fim, sessaoId = null) {
     pagamentoPendente: naoCancelados.filter(p => (pagoPorPedido[p.id] || 0) < p.total).length,
     entregues: lista.filter(p => p.status_entrega === 'entregue').length,
     pagos: naoCancelados.filter(p => (pagoPorPedido[p.id] || 0) >= p.total).length,
+    finalizados: naoCancelados.filter(p => p.status_entrega === 'entregue' && (pagoPorPedido[p.id] || 0) >= p.total).length,
     cancelados: lista.filter(p => p.status === 'cancelado').length,
+    totalVendido, totalPendente, pendentePorForma,
     pagamentosRealizados: roundMoeda(recebidoPorForma.dinheiro + recebidoPorForma.pix + recebidoPorForma.cartao_credito),
     recebidoPorForma,
   };
@@ -6740,7 +6777,7 @@ async function calcularResumoPeriodoCaixa(inicio, fim, sessaoId = null) {
     vaziosDevolvidos: agruparPorTamanhoAno('retorno_vazio'),
   };
 
-  return { pedidosResumo, estoqueResumo };
+  return { pedidosResumo, estoqueResumo, gasVendido };
 }
 
 function linhasVaziosPorTamanhoAno(porTamanho) {
